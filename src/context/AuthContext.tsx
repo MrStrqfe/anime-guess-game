@@ -88,7 +88,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw error;
   }
 
-  // Starts an OAuth sign-in ("google", "discord", ...). This navigates the
+  // Starts an OAuth sign-in (e.g. "google"). This navigates the
   // browser away to the provider and back, so nothing after the call runs.
   async function signInWithProvider(provider: Provider) {
     const supabase = await connect();

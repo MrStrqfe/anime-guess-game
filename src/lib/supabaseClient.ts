@@ -19,7 +19,7 @@ export function getSupabase(): Promise<SupabaseClient | null> {
   if (!clientPromise) {
     clientPromise = import("@supabase/supabase-js")
       .then(({ createClient }) =>
-        // PKCE makes Google/Discord return with ?code=..., which
+        // PKCE makes Google return with ?code=..., which
         // mightHaveSession() below looks for. The default flow returns with
         // #access_token=..., so sign-ins would never finish.
         createClient(url, anonKey, { auth: { flowType: "pkce" } })

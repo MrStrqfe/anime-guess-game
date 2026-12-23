@@ -37,7 +37,7 @@ An interactive web game that challenges users to identify anime series by watchi
 - Blurred videos for increased challenge.
 - Three guesses allowed per video.
 - Point system with score and accuracy at the end.
-- **Optional accounts** (email/password or Google/Discord) with persistent personal stats: games played, total correct, best score, average score and accuracy, plus a day streak for the Daily.
+- **Optional accounts** (email/password or Google) with persistent personal stats: games played, total correct, best score, average score and accuracy, plus a day streak for the Daily.
 - Guest play fully supported — signing in is never required.
 - Option to toggle between local and online databases for anime openings.
 - Input suggestions (autocomplete) for anime titles, with automatic failover across two independent APIs (Jikan, then AniList) plus a bundled offline list — suggestions keep working even during MyAnimeList outages.
@@ -95,7 +95,7 @@ Switch to **Practice** at the top for a ten-round game you can replay any time.
 
 ## Accounts & Personal Stats
 
-Sign in from the top-right corner (email/password, Google, or Discord). When signed in, every finished game is recorded to your profile and viewable under **My Stats**:
+Sign in from the top-right corner (email/password or Google). When signed in, every finished game is recorded to your profile and viewable under **My Stats**:
 
 - **Games played**, **total correct**, and **best score** (best score only counts full 10-question games)
 - **Average score** and **accuracy**
@@ -184,7 +184,7 @@ To enable accounts locally, copy `.env.example` to `.env.local` and fill in your
 1. Create a free project at [supabase.com](https://supabase.com).
 2. Run `supabase/schema.sql` once in the SQL Editor — it creates the `profiles` table, row-level security policies, a signup trigger, and the `record_game` function (the only write path for stats).
    Then run `supabase/daily.sql` — it adds the `daily_results` table, the daily columns on `profiles`, and the `record_daily` function.
-3. **Authentication → Sign In / Providers**: Email is enabled by default (turning *Confirm email* off is recommended unless you configure custom SMTP — the built-in email service is heavily rate-limited). For Google/Discord, create OAuth apps pointing at `https://<project-ref>.supabase.co/auth/v1/callback` and paste their credentials in.
+3. **Authentication → Sign In / Providers**: Email is enabled by default (turning *Confirm email* off is recommended unless you configure custom SMTP — the built-in email service is heavily rate-limited). For Google, create an OAuth app pointing at `https://<project-ref>.supabase.co/auth/v1/callback` and paste its credentials in.
 4. **Authentication → URL Configuration**: set the Site URL to your deployed URL and add `http://localhost:3000/**` plus `https://<your-site>/**` to the redirect allowlist.
 5. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` as environment variables on your host (for example, in Vercel's project settings). The anon key is safe to expose in the client bundle; row-level security is the access boundary.
 

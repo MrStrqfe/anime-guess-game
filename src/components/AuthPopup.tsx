@@ -13,7 +13,7 @@ interface AuthPopupProps {
 }
 
 // Sign In / Sign Up sheet. One form handles both modes (toggled by the link
-// at the bottom), plus Google/Discord OAuth buttons.
+// at the bottom), plus a Google sign-in button.
 export default function AuthPopup({ visible, onClose }: AuthPopupProps) {
   const { signIn, signUp, signInWithProvider } = useAuth();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -110,9 +110,6 @@ export default function AuthPopup({ visible, onClose }: AuthPopupProps) {
         <div className="flex gap-2.5 justify-center">
           <button className={oauthBtnClasses} onClick={() => handleProvider("google")}>
             Google
-          </button>
-          <button className={oauthBtnClasses} onClick={() => handleProvider("discord")}>
-            Discord
           </button>
         </div>
 

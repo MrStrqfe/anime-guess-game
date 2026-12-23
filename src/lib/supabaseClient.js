@@ -1,6 +1,5 @@
-// Next.js swaps these in at build time, so each must be written out in full.
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const url = import.meta.env.VITE_SUPABASE_URL;
+const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 // When the env vars are missing (e.g. a fork without a Supabase project),
 // the app runs in guest-only mode: no sign-in UI, no stats persistence.

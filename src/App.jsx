@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useGameState, MAX_GUESSES } from "../hooks/useGameState";
-import { useAuth } from "../context/AuthContext";
-import { recordGame, recordDaily } from "../api/stats";
+import { useGameState, MAX_GUESSES } from "./hooks/useGameState";
+import { useAuth } from "./context/AuthContext";
+import { recordGame, recordDaily } from "./api/stats";
 import {
   getPuzzleNumber,
   getDailyAnime,
@@ -10,33 +10,33 @@ import {
   STAGE_POINTS,
   stageIndex,
   stageLimit,
-} from "../lib/daily";
-import { loadDailyPool } from "../lib/dailyPoolLoader";
+} from "./lib/daily";
+import { loadDailyPool } from "./lib/dailyPoolLoader";
 import {
   loadProgress,
   saveProgress,
   loadStreak,
   recordFinished,
   currentStreak,
-} from "../lib/dailyProgress";
-import ModeSwitch from "./ModeSwitch";
-import DailyResultPopup from "./DailyResultPopup";
-import ClipTimeline from "./ClipTimeline";
-import HintList from "./HintList";
-import IntroPopup from "./IntroPopup";
-import Header from "./Header";
-import VideoPlayer from "./VideoPlayer";
-import GuessInput from "./GuessInput";
-import StatsRow from "./StatsRow";
-import ActionButtons from "./ActionButtons";
-import MediaControls from "./MediaControls";
-import PopupMessage from "./PopupMessage";
-import IncorrectGuessPopup from "./IncorrectGuessPopup";
-import RoundResultPopup from "./RoundResultPopup";
-import ScorePopup from "./ScorePopup";
-import UserMenu from "./UserMenu";
-import AuthPopup from "./AuthPopup";
-import StatsPopup from "./StatsPopup";
+} from "./lib/dailyProgress";
+import ModeSwitch from "./components/ModeSwitch";
+import DailyResultPopup from "./components/DailyResultPopup";
+import ClipTimeline from "./components/ClipTimeline";
+import HintList from "./components/HintList";
+import IntroPopup from "./components/IntroPopup";
+import Header from "./components/Header";
+import VideoPlayer from "./components/VideoPlayer";
+import GuessInput from "./components/GuessInput";
+import StatsRow from "./components/StatsRow";
+import ActionButtons from "./components/ActionButtons";
+import MediaControls from "./components/MediaControls";
+import PopupMessage from "./components/PopupMessage";
+import IncorrectGuessPopup from "./components/IncorrectGuessPopup";
+import RoundResultPopup from "./components/RoundResultPopup";
+import ScorePopup from "./components/ScorePopup";
+import UserMenu from "./components/UserMenu";
+import AuthPopup from "./components/AuthPopup";
+import StatsPopup from "./components/StatsPopup";
 
 const EASE = "cubic-bezier(0.25, 0.1, 0.25, 1)";
 
@@ -52,7 +52,7 @@ const DAILY_BLUR = {
   1: { px: 3, scale: 1.04 },
 };
 
-export default function Game() {
+export default function App() {
   const { state, actions } = useGameState();
   const { user, enabled: authEnabled } = useAuth();
   const isDaily = state.mode === "daily";
@@ -592,7 +592,7 @@ export default function Game() {
       </div>
 
       {/* Desktop-only cheat sheet for the global shortcuts wired up above.
-          Hidden on small/short screens by globals.css. */}
+          Hidden on small/short screens by styles.css. */}
       <div className="kbd-hints" aria-hidden="true">
         <span><kbd>Space</kbd> Play</span>
         <span><kbd>R</kbd> Restart</span>

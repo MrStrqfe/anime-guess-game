@@ -1,9 +1,11 @@
 // Browser-only loader for the daily pool.
 //
-// The pool is a static file in public/, not part of the JS bundle, so it
-// downloads in parallel with the app code. Browsers revalidate it on each
-// visit and only download it again when it has changed.
-const POOL_URL = "/data/dailyPool.json";
+// `?url` makes Vite emit dailyPool.json as its own content-hashed file
+// (e.g. assets/dailyPool-3f9a1c.json) instead of inlining it in the JS
+// bundle. The hash changes only when the pool does, so browsers, the
+// GitHub Pages CDN and the service worker can all cache it indefinitely.
+// It also downloads in parallel with the app code.
+import poolUrl from "../data/dailyPool.json?url";
 
 const MAX_ATTEMPTS = 3;
 
@@ -25,7 +27,7 @@ export function loadDailyPool() {
 async function fetchWithRetry() {
   for (let attempt = 1; ; attempt++) {
     try {
-      const response = await fetch(POOL_URL);
+      const response = await fetch(poolUrl);
       if (!response.ok) throw new Error(`Daily pool request failed with status ${response.status}`);
       return await response.json();
     } catch (error) {

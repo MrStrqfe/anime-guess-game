@@ -4,7 +4,7 @@ An interactive web game that challenges users to identify anime series by watchi
 
 ---
 
-> **Rebuild in progress.** The `nextjs` branch is the new Next.js version. `master` still runs the live site, so don't merge `nextjs` into it before launch.
+> **Branches.** `nextjs` is the live site, and pushing to it deploys. `master` only serves the "AniBlur has moved" page at the old address, so never merge the two.
 
 ## Table of Contents
 
@@ -32,6 +32,7 @@ An interactive web game that challenges users to identify anime series by watchi
 ## Features
 
 - **Daily mode** (the default screen): the same ten anime for everyone each day, drawn from the 1000 most popular TV anime. Clips unlock in stages (8s → 30s → 1 min) with a hint at each stage, and earlier guesses score more points. Results are shareable as an emoji grid, with a day streak and a countdown to the next Daily.
+- **Compare with everyone**: after finishing the Daily, see how everyone scored **Today** and **This Week**, with your own place marked. No names, Guests included. From 20 results it also says "You beat X% of players".
 - **Practice mode**: the original ten-round game, with Featured/Library clips and a year filter.
 - Guess anime by watching opening clips.
 - Blurred videos for increased challenge.
@@ -199,7 +200,7 @@ To enable sign-in locally, copy `.env.example` to `.env.local` and fill in your 
 - Expand the local clip set; increase total rounds (score out of 10).
 - Add a symbol to indicate Easy/Medium/Hard difficulty for each clip.
 - Experimental: Audio-only mode for bonus points.
-- A ten-anime Daily, a chart of how everyone scored, and a leaderboard for friends (see `docs/superpowers/specs/`).
+- A leaderboard for friends (see `docs/superpowers/specs/`).
 - Polish and refactor UI for accessibility and user experience.
 
 ---

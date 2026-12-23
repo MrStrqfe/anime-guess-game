@@ -171,6 +171,7 @@ test.each([
     .mockResolvedValueOnce({ status: "miss", view: view([], 1) });
   renderGame();
   await screen.findByText("Skip +22s");
+  seeks.length = 0; // every clip is set to start at 0
   act();
   await screen.findByText("Skip +30s");
   expect(seeks).toEqual([8]);

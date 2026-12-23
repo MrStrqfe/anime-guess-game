@@ -141,6 +141,39 @@ test("choosing a chart asks for new numbers and keeps the old ones meanwhile", a
   screen.getByText("You beat 60% of 40 players");
 });
 
+test("pressing the open tab again, or coming back to the page, asks for new numbers", async () => {
+  render(popup());
+  fireEvent.click(tab("Today"));
+  await screen.findByText("You beat 72% of 25 players");
+  load.mockResolvedValue(answer({ today: today({ players: 40, beat: 60 }) }));
+  fireEvent.click(tab("Today"));
+  await screen.findByText("You beat 60% of 40 players");
+  load.mockResolvedValue(answer({ today: today({ players: 50, beat: 55 }) }));
+  fireEvent(document, new Event("visibilitychange"));
+  await screen.findByText("You beat 55% of 50 players");
+});
+
+test("a failed update keeps the old chart and offers to try again", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  render(popup());
+  await screen.findByText("You beat 72% of players today");
+  load.mockRejectedValue(new Error("offline"));
+  fireEvent.click(tab("Today"));
+  await screen.findByText("Couldn't update.");
+  screen.getByText("You beat 72% of 25 players");
+  load.mockResolvedValue(answer({ today: today({ players: 40, beat: 60 }) }));
+  fireEvent.click(screen.getByText("Try again"));
+  await screen.findByText("You beat 60% of 40 players");
+  expect(screen.queryByText("Couldn't update.")).toBeNull();
+});
+
+test("a chart can be reached with the Tab key", async () => {
+  render(popup());
+  fireEvent.click(tab("Today"));
+  await screen.findByRole("table");
+  expect(screen.getByRole("tabpanel").tabIndex).toBe(0);
+});
+
 test("nothing is loaded until the results are showing", async () => {
   const { rerender } = render(popup(false));
   await act(async () => {});

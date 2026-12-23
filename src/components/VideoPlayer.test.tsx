@@ -117,3 +117,13 @@ test("a clip that loads after all no longer shows the message", () => {
   fireEvent.loadStart(video()); // the player pressed Space or Skip
   expect(screen.queryByText(MESSAGE)).toBeNull();
 });
+
+// A browser keeps a position set on a clip that hasn't loaded, and would use
+// it for the next one.
+test("a new clip starts at 0 even if the last one never loaded", () => {
+  const seek = vi.spyOn(HTMLMediaElement.prototype, "currentTime", "set");
+  const { rerender } = render(<VideoPlayer src="a.webm" revealed={false} />);
+  video().currentTime = 30; // skipped twice
+  rerender(<VideoPlayer src="b.webm" revealed={false} />);
+  expect(seek).toHaveBeenLastCalledWith(0);
+});

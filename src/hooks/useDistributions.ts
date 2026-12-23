@@ -4,7 +4,8 @@ import { useAuth } from "../context/AuthContext";
 import type { Distributions } from "../game/distribution";
 
 // How the player's results compare with everyone else's. Loads when `visible`
-// turns true; reload() gets newer numbers and keeps the old ones until then.
+// turns true, and again when the player comes back to the page. reload() gets
+// newer numbers and keeps the old ones until then.
 export function useDistributions(dailyNumber: number | null, visible: boolean) {
   const { user, getToken } = useAuth();
   const userId = user?.id;
@@ -33,7 +34,12 @@ export function useDistributions(dailyNumber: number | null, visible: boolean) {
     if (!visible) return;
     setData(null);
     reload();
+    const handleReturn = () => {
+      if (!document.hidden) reload();
+    };
+    document.addEventListener("visibilitychange", handleReturn);
     return () => {
+      document.removeEventListener("visibilitychange", handleReturn);
       latestLoadRef.current++;
     };
   }, [visible, userId, reload]);

@@ -76,7 +76,7 @@ export default function DailyResultPopup({ visible, view, onPractice }: DailyRes
 
   function chooseTab(next: Tab) {
     setTab(next);
-    if (next !== "list" && next !== tab) comparison.reload(); // more people may have finished
+    if (next !== "list") comparison.reload(); // more people may have finished
   }
 
   function handleTabKey(event: KeyboardEvent) {
@@ -138,7 +138,7 @@ export default function DailyResultPopup({ visible, view, onPractice }: DailyRes
               aria-controls="results-panel"
               aria-selected={tab === id}
               tabIndex={tab === id ? 0 : -1}
-              className={`px-3.5 py-1 rounded-[980px] border-none font-body text-[13px] tracking-[-0.01em] cursor-pointer transition-[background-color,color] duration-[250ms] ${
+              className={`px-[clamp(8px,3.6vw,14px)] py-1 whitespace-nowrap rounded-[980px] border-none font-body text-[13px] tracking-[-0.01em] cursor-pointer transition-[background-color,color] duration-[250ms] ${
                 tab === id ? "bg-fill-selected text-light font-medium" : "bg-transparent text-dim"
               }`}
               onClick={() => chooseTab(id)}
@@ -155,6 +155,7 @@ export default function DailyResultPopup({ visible, view, onPractice }: DailyRes
           id="results-panel"
           role="tabpanel"
           aria-labelledby={`results-tab-${tab}`}
+          tabIndex={tab === "list" ? undefined : 0} // the list can be focused itself
           className="relative"
         >
           <ul
@@ -236,19 +237,21 @@ interface ComparisonPanelProps {
 }
 
 function ComparisonPanel({ tab, distribution, failed, onRetry }: ComparisonPanelProps) {
+  const retry = (
+    <button
+      type="button"
+      className="bg-transparent border-none p-0 text-link text-[length:inherit] font-body cursor-pointer"
+      onClick={onRetry}
+    >
+      Try again
+    </button>
+  );
+
   if (!distribution) {
     return (
       <div className="m-auto text-[14px] text-dim tracking-[-0.01em]" role="status">
         {failed ? "Couldn't load the comparison." : "Loading…"}
-        {failed && (
-          <button
-            type="button"
-            className="block mx-auto mt-2 bg-transparent border-none p-0 text-link text-[14px] font-body cursor-pointer"
-            onClick={onRetry}
-          >
-            Try again
-          </button>
-        )}
+        {failed && <div className="mt-2">{retry}</div>}
       </div>
     );
   }
@@ -274,6 +277,11 @@ function ComparisonPanel({ tab, distribution, failed, onRetry }: ComparisonPanel
           </p>
         )}
         <p className="m-0">{summary}</p>
+        {failed && (
+          <p className="m-0 text-dim" role="status">
+            <span>Couldn't update.</span> {retry}
+          </p>
+        )}
       </div>
     </>
   );

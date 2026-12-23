@@ -48,8 +48,10 @@ const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(function Vide
   const retriesRef = useRef(0);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  // Every clip starts with a clean slate.
+  // Every clip starts with a clean slate, and at 0: a position set on a clip
+  // that never loaded would otherwise be used for this one.
   useEffect(() => {
+    if (innerRef.current) innerRef.current.currentTime = 0;
     retriesRef.current = 0;
     wantsPlayRef.current = false;
     setFailed(false);

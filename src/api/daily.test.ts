@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ApiError, claimGuest, fetchDaily, sendGuess } from "./daily";
+import { ApiError, claimGuest, fetchDaily, fetchDistributions, sendGuess } from "./daily";
 
 const fetchMock = vi.fn<typeof fetch>();
 const guess = { dailyNumber: 7, round: 0, remainingGuesses: 3, guess: "monster" };
@@ -53,4 +53,14 @@ test("moving a Guest's games survives a short outage", async () => {
   await vi.runAllTimersAsync();
   await claiming;
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+test("loading the Distribution survives a short outage", async () => {
+  fetchMock
+    .mockResolvedValueOnce(new Response("", { status: 500 }))
+    .mockResolvedValueOnce(Response.json({ today: {}, week: {} }));
+  const loading = fetchDistributions(7, "guest");
+  await vi.runAllTimersAsync();
+  await expect(loading).resolves.toEqual({ today: {}, week: {} });
+  expect(fetchMock.mock.calls[1][0]).toBe("/api/distribution?number=7");
 });

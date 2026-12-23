@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
   getDailyAnime,
   getDailyNumber,
+  getWeekStart,
   LAUNCH_DATE,
   MAX_DAILY_POINTS,
   msUntilNextDaily,
@@ -92,6 +93,16 @@ test("the number follows the local calendar date", () => {
   expect(on(0, 0, 0)).toBe(1);
   expect(on(44, 23, 59)).toBe(45);
   expect(on(45, 0, 0)).toBe(46);
+});
+
+// Checked against the real calendar, so it holds for any launch date.
+test("weeks start on Monday, or at the first Daily", () => {
+  const { year, month, day } = LAUNCH_DATE;
+  for (let n = 1; n <= 21; n++) {
+    const monday = new Date(year, month - 1, day + n - 1);
+    while (monday.getDay() !== 1) monday.setDate(monday.getDate() - 1);
+    expect(getWeekStart(n), `Daily #${n}`).toBe(Math.max(1, getDailyNumber(monday)));
+  }
 });
 
 // Run with TZ=America/Edmonton so March 2027 really contains a clock change.

@@ -147,6 +147,8 @@ export async function submitGuess(
 // Moves a Guest's games to the Account they just signed in to. A new Account
 // gets everything. One with its own history only gets a Daily that is still
 // open, and only if it hasn't started that one, so nobody plays a day twice.
+// The Guest's copy of a Daily the Account already has is removed, so that one
+// person isn't in the Distribution twice.
 export async function claimGuestGames(
   db: Db,
   guestId: string,
@@ -166,11 +168,13 @@ export async function claimGuestGames(
     const moving = accountGames.length
       ? guestGames.filter((n) => isOpenDaily(n, now) && !accountGames.includes(n))
       : guestGames;
-    if (moving.length === 0) return;
-    await tx
-      .update(dailyGames)
-      .set({ playerId: accountId })
-      .where(and(eq(dailyGames.playerId, guestId), inArray(dailyGames.dailyNumber, moving)));
+    const duplicates = guestGames.filter((n) => accountGames.includes(n));
+    const guestGamesIn = (numbers: number[]) =>
+      and(eq(dailyGames.playerId, guestId), inArray(dailyGames.dailyNumber, numbers));
+    if (duplicates.length > 0) await tx.delete(dailyGames).where(guestGamesIn(duplicates));
+    if (moving.length > 0) {
+      await tx.update(dailyGames).set({ playerId: accountId }).where(guestGamesIn(moving));
+    }
   });
 }
 

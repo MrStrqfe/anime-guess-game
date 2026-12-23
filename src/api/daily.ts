@@ -1,3 +1,4 @@
+import type { Distributions } from "../game/distribution";
 import type { DailyStats, DailyView, GuessInput, GuessResult } from "../game/dailyView";
 
 const TIMEOUT_MS = 15_000;
@@ -56,4 +57,8 @@ export async function claimGuest(guestToken: string, token: string): Promise<voi
 
 export function fetchStats(dailyNumber: number, token: string): Promise<DailyStats> {
   return request(`/api/stats?number=${dailyNumber}`, token);
+}
+
+export function fetchDistributions(dailyNumber: number, token: string): Promise<Distributions> {
+  return withRetries(() => request(`/api/distribution?number=${dailyNumber}`, token));
 }

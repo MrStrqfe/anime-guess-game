@@ -3,6 +3,7 @@ import { getDailyNumber } from "../../../game/daily";
 import type { Db } from "../../../server/db";
 import { createLocalDb } from "../../../server/localDb";
 import { dailyGames } from "../../../server/schema";
+import { GET as getDistribution } from "../distribution/route";
 import { GET as getStatsRoute } from "../stats/route";
 import { POST as postClaim } from "./claim/route";
 import { POST as postGuess } from "./guess/route";
@@ -112,6 +113,21 @@ test("stats are for Accounts only", async () => {
   expect((await getStatsRoute(get("/api/stats", "account"))).status).toBe(400);
   const response = await getStatsRoute(get(`/api/stats?number=${today}`, "account"));
   expect(await response.json()).toMatchObject({ played: 0 });
+});
+
+test("the Distribution is for players who finished that Daily, Guests included", async () => {
+  const path = `/api/distribution?number=${today}`;
+  expect((await getDistribution(get(path))).status).toBe(401);
+  expect((await getDistribution(get("/api/distribution", "guest"))).status).toBe(400);
+  await postGuess(post(guess, "guest"));
+  expect((await getDistribution(get(path, "guest"))).status).toBe(409);
+  await db.update(dailyGames).set({ points: 640, finishedAt: new Date() });
+  const response = await getDistribution(get(path, "guest"));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    today: { players: 1, score: 640 },
+    week: { players: 1, score: 640 },
+  });
 });
 
 test("an unexpected error gives nothing away", async () => {

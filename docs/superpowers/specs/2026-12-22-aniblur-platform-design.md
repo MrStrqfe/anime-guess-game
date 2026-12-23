@@ -10,7 +10,7 @@ Rebuild AniBlur on Next.js, TypeScript and PostgreSQL, then add ways for players
 
 - **Daily:** ten anime, the same for everyone on a calendar date, changing at each player's local midnight. Each anime has three stages (8s, 30s, 60s) worth 100, 60 and 30 points, with 0 for a miss. Maximum 1000. One play per player. Each day has 4 very popular, 4 fairly popular and 2 lesser-known anime, most popular first. Leaving partway resumes at the same point that day; only a Finished Daily counts.
 - **Practice:** casual ten-round game, judged in the browser. No stats, no Streak and no effect on comparisons.
-- **Distribution:** anonymous chart of Daily points, including Guests, for Today and This Week. Today groups by Daily number; weeks run Monday to Sunday. "You beat X%" appears only once there are at least 20 results.
+- **Distribution:** anonymous chart of Daily points, including Guests, for Today and This Week. Today groups by Daily number; weeks run Monday to Sunday. The chart shows from the first result; "You beat X%" appears only once there are at least 20.
 - **Friends:** mutual (request and accept), added by username or invite link. Both people need an Account and a unique username, chosen when they first open Friends.
 - **Friends Leaderboard:** Today and This Week, by total Daily points. Ties share a rank, with no speed tiebreaker.
 - **Out of scope:** public named leaderboard, chat, activity feed, payments.
@@ -54,6 +54,15 @@ Ten anime arrives in stage 2, not stage 1, because stage 1 still records through
 - **Numbering** restarts at Daily #1 on launch day.
 - **Midnight:** a page left open can finish the Daily it started. Opening or refreshing the page gives the new one.
 - **Testing:** no second Supabase project. Automated tests use a throwaway local database.
+
+## Decided for stage 4
+
+- **This Week** compares each player's total points since Monday, as the Friends Leaderboard will.
+- **"You beat X%"** counts only players who scored lower, out of everyone else, rounded down. It is hidden at 0%.
+- **Placement:** the results screen gets three tabs, My anime, Today and This Week. The percentage for Today sits under the score.
+- **Access:** only after finishing that Daily.
+- **Sharing:** the percentage is not in the share text, because it keeps changing.
+- **One person, one result:** when a Guest signs in to an Account that has already started the same Daily, the Guest's copy is removed.
 
 ## Watch
 

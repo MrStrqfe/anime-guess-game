@@ -77,6 +77,13 @@ export function getDailyNumber(date: Date): number {
   return dayIndex(date) - LAUNCH_INDEX + 1;
 }
 
+// The Daily of that week's Monday, or Daily #1 in the week of the launch.
+export function getWeekStart(dailyNumber: number): number {
+  const day = LAUNCH_INDEX + dailyNumber - 1;
+  const daysSinceMonday = (day + 3) % 7; // day 0 was Thursday, 1 January 1970
+  return Math.max(1, dailyNumber - daysSinceMonday);
+}
+
 // Small deterministic PRNG so the shuffle is identical for every player.
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;

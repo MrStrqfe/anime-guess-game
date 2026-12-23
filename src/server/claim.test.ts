@@ -9,6 +9,7 @@ vi.mock("server-only", () => ({}));
 
 const GUEST = "00000000-0000-4000-8000-000000000001";
 const ACCOUNT = "00000000-0000-4000-8000-000000000002";
+const OTHER = "00000000-0000-4000-8000-000000000003";
 const NOW = new Date("2027-01-20T12:00:00Z");
 const TODAY = getDailyNumber(new Date(2027, 0, 20));
 
@@ -53,6 +54,17 @@ test("an Account that already played today keeps its own", async () => {
   await addGame(GUEST, TODAY, 1000);
   await claimGuestGames(db, GUEST, ACCOUNT, NOW);
   expect(await gamesOf(ACCOUNT)).toEqual([[TODAY, 300]]);
+});
+
+// Otherwise the same person would be in the Distribution twice.
+test("a Guest's copy of a Daily the Account already has is removed", async () => {
+  await addGame(ACCOUNT, TODAY, 300, false);
+  await addGame(GUEST, TODAY, 1000);
+  await addGame(GUEST, TODAY - 9, 500);
+  await addGame(OTHER, TODAY, 700);
+  await claimGuestGames(db, GUEST, ACCOUNT, NOW);
+  expect(await gamesOf(GUEST)).toEqual([[TODAY - 9, 500]]);
+  expect(await gamesOf(OTHER)).toEqual([[TODAY, 700]]);
 });
 
 test("claiming twice changes nothing", async () => {

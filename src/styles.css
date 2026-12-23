@@ -102,6 +102,7 @@ body {
 .game-card {
   background: var(--glass-card);
   backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
   border: 1px solid var(--color-line-card);
   border-radius: 20px;
   padding: var(--card-pad);
@@ -202,6 +203,7 @@ video {
   overflow-y: auto;
   background: rgba(28, 28, 30, 0.85);
   backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
   border: 1px solid var(--line);
   border-radius: 14px;
   z-index: 100;
@@ -237,6 +239,7 @@ video {
   border-radius: 980px;
   background: rgba(28, 28, 30, 0.68);
   backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
   border: 1px solid var(--line);
   transition: opacity 0.35s cubic-bezier(0.25, 0.1, 0.25, 1);
 }
@@ -325,6 +328,7 @@ video {
   inset: 0;
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   justify-content: center;
   align-items: center;
@@ -337,6 +341,7 @@ video {
 .sheet {
   background: var(--glass-sheet);
   backdrop-filter: blur(50px) saturate(180%);
+  -webkit-backdrop-filter: blur(50px) saturate(180%);
   border: 1px solid var(--line);
   border-radius: 20px;
   box-shadow: 0 40px 100px rgba(0, 0, 0, 0.7);
@@ -404,6 +409,7 @@ video {
   border-radius: 980px;
   background: var(--glass-toast);
   backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
   border: 1px solid var(--line);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
   font-size: 13px;
@@ -428,6 +434,7 @@ video {
   border-radius: 50%;
   background: var(--glass-corner);
   backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid var(--line);
   color: var(--light);
   cursor: pointer;
@@ -444,6 +451,7 @@ video {
 .user-dropdown {
   background: var(--glass-sheet);
   backdrop-filter: blur(40px) saturate(180%);
+  -webkit-backdrop-filter: blur(40px) saturate(180%);
   border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);

@@ -68,7 +68,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
       <video
         id="anime-video"
         ref={innerRef}
-        src={src || undefined}
+        src={src}
         // "metadata" rather than "auto": the browser fetches only the index
         // up front, then streams the byte ranges actually played (HTTP 206).
         // A daily stage 1 plays 8s, so most of the file is never downloaded.

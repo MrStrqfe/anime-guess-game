@@ -1,7 +1,8 @@
-// Pure daily-puzzle logic. The pool itself (public/data/dailyPool.json) is
-// NOT imported here: the browser fetches it as its own file (see
+// Pure daily-puzzle logic. The pool itself (src/data/dailyPool.json) is NOT
+// imported here: the browser fetches it as its own content-hashed file (see
 // dailyPoolLoader.js) and Node scripts read it from disk, then both pass it
-// in. That keeps 146 KB of data out of the JS bundle.
+// in. Keeping 146 KB of data out of the JS bundle means a code deploy doesn't
+// invalidate the cached pool, and vice versa.
 
 // Daily #1 is the player's local calendar day of LAUNCH_DATE. Each local
 // midnight starts a new puzzle (Wordle-style), so everyone on the same
@@ -49,7 +50,7 @@ const LAUNCH_INDEX = Math.floor(
 // Dev helper: ?day=N on the URL previews a different puzzle number. It also
 // keeps that preview's progress separate, so it never touches real streaks.
 function dayOverride() {
-  if (typeof window === "undefined" || process.env.NODE_ENV === "production") return null;
+  if (typeof window === "undefined" || !import.meta.env?.DEV) return null;
   const value = Number(new URLSearchParams(window.location.search).get("day"));
   return Number.isInteger(value) && value > 0 ? value : null;
 }

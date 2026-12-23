@@ -4,27 +4,22 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
     "build:pool": "node scripts/build-daily-pool.mjs",
-    "optimize:videos": "scripts/optimize-videos.sh",
-    "start": "next start",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "optimize:videos": "scripts/optimize-videos.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.0",
-    "next": "^16.5.3",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@tailwindcss/turbopack": "^4.3.5",
-    "@types/node": "^22.20.8",
-    "@types/react": "^19.3.4",
-    "@types/react-dom": "^19.3.0",
-    "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.3",
-    "vitest": "^5.1.2"
+    "@tailwindcss/vite": "^4.3.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.3.2",
+    "vite": "^6.0.5",
+    "vite-plugin-pwa": "^2.0.0"
   }
 }

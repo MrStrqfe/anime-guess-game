@@ -1,4 +1,4 @@
-// Builds public/data/dailyPool.json: the anime the Daily game draws from.
+// Builds src/data/dailyPool.json: the anime the Daily game draws from.
 //
 //   npm run build:pool
 //
@@ -17,7 +17,7 @@ import { getTitleVariants } from "../src/api/animeThemes.js";
 const POOL_SIZE = 500;
 const ANILIST_PAGE_SIZE = 50;
 const THEMES_BATCH_SIZE = 50;
-const OUTPUT = new URL("../public/data/dailyPool.json", import.meta.url);
+const OUTPUT = new URL("../src/data/dailyPool.json", import.meta.url);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -259,7 +259,7 @@ async function main() {
   }
 
   await writeFile(OUTPUT, JSON.stringify(pool, null, 1) + "\n");
-  console.log(`\nWrote ${pool.length} anime to public/data/dailyPool.json`);
+  console.log(`\nWrote ${pool.length} anime to src/data/dailyPool.json`);
   if (skipped.length) console.log(`Skipped ${skipped.length} with no clean opening: ${skipped.join(", ")}`);
 }
 

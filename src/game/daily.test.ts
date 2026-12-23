@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import {
   getDailyAnime,
   getDailyNumber,
+  LAUNCH_DATE,
   MAX_DAILY_POINTS,
   msUntilNextDaily,
   pointsFor,
@@ -85,9 +86,12 @@ test("picks are the same every time", () => {
 });
 
 test("the number follows the local calendar date", () => {
-  expect(getDailyNumber(new Date(2026, 10, 8, 0, 0))).toBe(1);
-  expect(getDailyNumber(new Date(2026, 11, 22, 23, 59))).toBe(45);
-  expect(getDailyNumber(new Date(2026, 11, 23, 0, 0))).toBe(46);
+  const { year, month, day } = LAUNCH_DATE;
+  const on = (offset: number, hours: number, minutes: number) =>
+    getDailyNumber(new Date(year, month - 1, day + offset, hours, minutes));
+  expect(on(0, 0, 0)).toBe(1);
+  expect(on(44, 23, 59)).toBe(45);
+  expect(on(45, 0, 0)).toBe(46);
 });
 
 // Run with TZ=America/Edmonton so March 2027 really contains a clock change.

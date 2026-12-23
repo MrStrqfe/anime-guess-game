@@ -99,12 +99,20 @@ export async function submitGuess(
   { dailyNumber, round, remainingGuesses, guess }: GuessInput
 ): Promise<GuessResult> {
   return db.transaction(async (tx) => {
-    await tx.insert(dailyGames).values({ playerId, dailyNumber }).onConflictDoNothing();
+    // Only a first turn starts a game. One sent for any other turn isn't judged,
+    // and must not leave an empty game that stops a Guest's from moving here.
+    if (round === 0 && remainingGuesses === MAX_GUESSES) {
+      await tx.insert(dailyGames).values({ playerId, dailyNumber }).onConflictDoNothing();
+    }
     const [game] = await tx
       .select()
       .from(dailyGames)
       .where(gameOf(playerId, dailyNumber))
       .for("update");
+
+    if (!game) {
+      return { status: "stale", view: await buildView(tx, playerId, dailyNumber, NOT_STARTED) };
+    }
 
     const isCurrentTurn =
       !game.finishedAt && game.attempts.length === round && game.remainingGuesses === remainingGuesses;

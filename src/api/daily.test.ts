@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { ApiError, fetchDaily, sendGuess } from "./daily";
+import { ApiError, claimGuest, fetchDaily, sendGuess } from "./daily";
 
 const fetchMock = vi.fn<typeof fetch>();
 const guess = { dailyNumber: 7, round: 0, remainingGuesses: 3, guess: "monster" };
@@ -43,4 +43,14 @@ test("a guess is sent once and never repeated automatically", async () => {
   await expect(sendGuess(guess, "token")).rejects.toEqual(new ApiError(503));
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(JSON.parse(String(fetchMock.mock.lastCall?.[1]?.body))).toEqual(guess);
+});
+
+test("moving a Guest's games survives a short outage", async () => {
+  fetchMock
+    .mockResolvedValueOnce(new Response("", { status: 500 }))
+    .mockResolvedValueOnce(Response.json({}));
+  const claiming = claimGuest("guest", "account");
+  await vi.runAllTimersAsync();
+  await claiming;
+  expect(fetchMock).toHaveBeenCalledTimes(2);
 });

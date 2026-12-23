@@ -230,12 +230,12 @@ On a reveal the reducer shows the finished anime's title and keeps its clip unti
 
 ### Task 7: Go live
 
-- [ ] **Step 1 (user, Supabase):** Run `daily_games.sql` in the SQL Editor. Turn on anonymous sign-ins under Authentication. Turn on the `pg_cron` extension, then run `cleanup.sql`.
-- [ ] **Step 2 (user, Vercel):** Add `DATABASE_URL`, type **Secret**, for Production and Preview: Supabase's Connect button, Transaction pooler, port 6543, with the database password filled in. It must not be shared in chat.
+- [ ] **Step 1 (user, Supabase):** Run `daily_games.sql` in the SQL Editor. Turn on anonymous sign-ins under Authentication, and check that "Confirm email" is off. Turn on the `pg_cron` extension, then run `cleanup.sql`.
+- [ ] **Step 2 (user, Vercel):** Add `DATABASE_URL`, type **Secret**, for Production and Preview: Supabase's Connect button, Transaction pooler, port 6543, with the database password filled in and any special characters percent-encoded. It must not be shared in chat. Set the function region (Settings, Functions) to the one nearest the Supabase project.
 - [ ] **Step 3:** Run the independent review of the whole stage and fix what matters.
-- [ ] **Step 4:** Set `LAUNCH_DATE` to launch day, update the README, and have the user push.
-- [ ] **Step 5:** On the live address, check as a Guest: play all ten, leaving partway once. With the user: sign up from a Guest session and keep the result, sign in with Google, see My Stats, play on a phone. Confirm that a browser using the publishable key cannot read `daily_games`.
+- [ ] **Step 4:** Set `LAUNCH_DATE` to the actual launch day, never a future one (that closes the Daily until then), run every check, update the README, and have the user push.
+- [ ] **Step 5:** On the live address, check as a Guest: play all ten, leaving partway once. With the user: sign up from a Guest session and keep the result, sign in with Google, see My Stats, play on a phone, type an email address by hand, and sign out on one device while playing on another. Send the same guess twice at once and confirm it is judged once. Confirm that a browser using the publishable key cannot read `daily_games`.
 - [ ] **Step 6 (user, Supabase):** Clear test results with `truncate public.daily_games;`. This deletes every row in that table, so do it only before announcing the site.
 - [ ] **Step 7:** On `master`, replace the old game with a "We've moved" page linking to the new address. Keep its service worker plugin, so returning players' cached copies update. Check locally before the user pushes.
-- [ ] **Step 8 (user, GitHub):** Make `nextjs` the default branch. `master` stays as the old site's notice, so the two never need merging.
+- [ ] **Step 8 (user, GitHub):** Make `nextjs` the default branch. `master` stays as the old site's notice, so the two never need merging. Then set Supabase's Site URL to the new address.
 - [ ] **Checkpoint:** `chore: launch the new site`

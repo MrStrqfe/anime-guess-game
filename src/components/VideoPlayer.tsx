@@ -139,6 +139,7 @@ const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(function Vide
         preload="auto"
         onLoadStart={() => {
           clearTimeout(retryTimerRef.current);
+          setFailed(false);
           setLoading(Boolean(src));
         }}
         onPlay={() => {

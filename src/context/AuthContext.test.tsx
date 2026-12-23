@@ -43,7 +43,7 @@ const fake = vi.hoisted(() => {
       change(state.next);
       return { error: null };
     }),
-    signOut: vi.fn(async () => {
+    signOut: vi.fn(async (_options?: { scope: string }) => {
       change(null);
       return { error: null };
     }),
@@ -212,4 +212,32 @@ test("a wrong password leaves the Guest as they were", async () => {
   await expect(ref.auth.signIn("a@example.com", "nope")).rejects.toThrow("Invalid login");
   expect(await ref.auth.getToken()).toBe("guest-token");
   expect(claimGuest).not.toHaveBeenCalled();
+});
+
+test("a guess made while games are moving waits for them", async () => {
+  fake.state.session = GUEST;
+  let finishClaim = () => {};
+  vi.mocked(claimGuest).mockReturnValue(new Promise((resolve) => (finishClaim = resolve)));
+  const ref = renderAuth();
+  await screen.findByText("nobody");
+  fake.state.next = ACCOUNT;
+  await act(() => ref.auth.signIn("a@example.com", "secret1"));
+
+  let token: string | null = null;
+  const waiting = ref.auth.ensurePlayer().then((value) => (token = value));
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(token).toBeNull();
+  await act(async () => finishClaim());
+  await waiting;
+  expect(token).toBe("account-token");
+});
+
+// The default would end the player's sessions on every device.
+test("signing out only signs out this device", async () => {
+  fake.state.session = ACCOUNT;
+  const ref = renderAuth();
+  await screen.findByText("account");
+  await act(() => ref.auth.signOut());
+  expect(fake.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
+  await screen.findByText("nobody");
 });

@@ -110,3 +110,10 @@ test("reloading by pressing play replaces the retry that was waiting", () => {
   wait(60_000);
   expect(load).not.toHaveBeenCalled();
 });
+
+test("a clip that loads after all no longer shows the message", () => {
+  render(<VideoPlayer src="a.webm" revealed={false} />);
+  failUntilItGivesUp();
+  fireEvent.loadStart(video()); // the player pressed Space or Skip
+  expect(screen.queryByText(MESSAGE)).toBeNull();
+});

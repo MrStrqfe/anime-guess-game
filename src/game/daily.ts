@@ -24,7 +24,7 @@ export interface PoolAnime extends TitleEntry {
 // Daily #1 is the player's local calendar day of LAUNCH_DATE. Each local
 // midnight starts a new Daily (Wordle-style), so everyone on the same
 // calendar date gets the same anime.
-const LAUNCH_DATE = { year: 2026, month: 11, day: 8 };
+export const LAUNCH_DATE = { year: 2026, month: 11, day: 8 };
 export const DAILY_ROUNDS = 10;
 
 // Each anime has three stages. A wrong guess or Skip moves to the next one,

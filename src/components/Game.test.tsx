@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fetchAnimeThemes } from "../api/animeThemes";
 import { ApiError, fetchDaily, sendGuess } from "../api/daily";
 import { AuthProvider } from "../context/AuthContext";
-import type { Attempt } from "../game/daily";
+import { getDailyNumber, type Attempt } from "../game/daily";
 import type { DailyView, GuessResult } from "../game/dailyView";
 import { reloadPage } from "../lib/reloadPage";
 import Game from "./Game";
@@ -187,7 +187,7 @@ test("Submit and Skip are disabled while a guess is sending", async () => {
 
 test("a Daily too old to finish reloads into today's", async () => {
   await renderDailyOn(BEFORE_MIDNIGHT, [1]);
-  vi.setSystemTime(new Date(2026, 11, 25, 9, 0));
+  vi.setSystemTime(new Date(2027, 11, 25, 9, 0));
   vi.mocked(sendGuess).mockRejectedValue(new ApiError(400));
   guess("wrong");
   await waitFor(() => expect(reloadPage).toHaveBeenCalled());
@@ -201,8 +201,8 @@ test("the results list all ten anime and the streak", async () => {
   expect(screen.getByText("Day streak").previousSibling?.textContent).toBe("4");
 });
 
-const BEFORE_MIDNIGHT = new Date(2026, 11, 22, 22, 0);
-const NEXT_MORNING = new Date(2026, 11, 23, 9, 0);
+const BEFORE_MIDNIGHT = new Date(2027, 11, 22, 22, 0);
+const NEXT_MORNING = new Date(2027, 11, 23, 9, 0);
 
 // Only the clock is faked, so timers and promises still run for real.
 async function renderDailyOn(date: Date, attempts: Attempt[]) {
@@ -210,6 +210,7 @@ async function renderDailyOn(date: Date, attempts: Attempt[]) {
   vi.mocked(fetchDaily).mockResolvedValue(view(attempts));
   renderGame();
   await waitFor(() => expect(document.querySelector("#score")?.textContent).toBe(String(attempts.length * 100)));
+  await act(async () => {}); // let effects run before a test moves the clock
 }
 
 test("results left open overnight reload into the new Daily", async () => {
@@ -229,7 +230,7 @@ test("a page left open past midnight keeps playing its Daily", async () => {
   guess("wrong");
   await screen.findByText("Not quite — 2 guesses left");
   expect(vi.mocked(sendGuess).mock.lastCall?.[0]).toEqual({
-    dailyNumber: 45,
+    dailyNumber: getDailyNumber(BEFORE_MIDNIGHT),
     round: 1,
     remainingGuesses: 3,
     guess: "wrong",

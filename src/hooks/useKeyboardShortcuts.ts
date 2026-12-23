@@ -1,22 +1,28 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect } from "react";
 import type { useVideoPlayback } from "./useVideoPlayback";
 
 const VOLUME_STEP = 0.1;
 
 interface ShortcutOptions {
-  inputRef: RefObject<HTMLInputElement | null>;
   playback: ReturnType<typeof useVideoPlayback>;
   onSubmit(): void;
   canSubmit: boolean;
 }
 
-// Page-wide shortcuts: Space, arrows, M and R, plus Enter to submit. They're
-// off while the player is typing a guess.
-export function useKeyboardShortcuts({ inputRef, playback, onSubmit, canSubmit }: ShortcutOptions) {
+// Whether a key press belongs to whatever has focus: typing in a text box, or
+// anything inside an open sheet. The volume slider is fine to share.
+function isForFocusedElement(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  return target.closest('input:not([type="range"]), textarea, select, .popup') !== null;
+}
+
+// Page-wide shortcuts: Space, arrows, M and R, plus Enter to submit.
+export function useKeyboardShortcuts({ playback, onSubmit, canSubmit }: ShortcutOptions) {
   // No dependency list: re-subscribing each render keeps the handlers current.
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (document.activeElement === inputRef.current) return;
+      if (e.metaKey || e.ctrlKey || e.altKey) return; // Cmd+R and friends
+      if (isForFocusedElement(e.target)) return;
 
       switch (e.code) {
         case "Space":
@@ -24,7 +30,8 @@ export function useKeyboardShortcuts({ inputRef, playback, onSubmit, canSubmit }
           playback.togglePlay();
           break;
         case "Enter":
-          if (canSubmit) onSubmit();
+          // On a button, Enter already presses that button.
+          if (canSubmit && !(e.target instanceof HTMLButtonElement)) onSubmit();
           break;
         case "ArrowRight":
           e.preventDefault();

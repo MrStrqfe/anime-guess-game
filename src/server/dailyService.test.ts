@@ -114,6 +114,8 @@ test("a guess for another anime or stage is not judged", async () => {
   const result = await submitGuess(db, PLAYER, { dailyNumber: DAY, round: 1, remainingGuesses: 3, guess: right });
   expect(result.status).toBe("stale");
   expect(result.view.attempts).toEqual([]);
+  // Otherwise it would count as started, and a Guest's Daily couldn't move here.
+  expect(await db.select().from(dailyGames)).toEqual([]);
 });
 
 test("only the tenth anime finishes the Daily and extends the Streak", async () => {

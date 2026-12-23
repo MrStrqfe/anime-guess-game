@@ -58,8 +58,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const latestRef = useRef(0);
 
   // Moves a waiting Guest's games to the Account, if there is one. Never
-  // fails: signing in matters more. If the server couldn't be reached, the
-  // token stays for the next visit to try again.
+  // fails: signing in matters more. If the server can't be reached even after
+  // a few tries, the token stays for the next visit, though Supabase only
+  // accepts it for about an hour.
   const claimWaitingGuest = useCallback((accountToken: string): Promise<void> => {
     const guestToken = readItem(GUEST_TOKEN_KEY);
     if (!guestToken) return Promise.resolve();
@@ -127,6 +128,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const getToken = useCallback(async (): Promise<string | null> => {
     const hasSession = connectRef.current !== null || mightHaveSession();
     const current = hasSession ? await readSession(await connect()) : null;
+    // Just signed in: wait until the Guest's games have arrived.
+    if (isAccount(current)) await claimRef.current;
     return current?.access_token ?? devGuestToken();
   }, [connect]);
 
@@ -191,7 +194,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function signOut() {
     const supabase = await connect();
-    const { error } = await supabase.auth.signOut();
+    // "local": by default Supabase would sign out every device, and the others
+    // would keep using a session our server no longer accepts.
+    const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) throw error;
   }
 

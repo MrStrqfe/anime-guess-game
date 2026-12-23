@@ -250,7 +250,6 @@ export default function Game() {
   }
 
   useKeyboardShortcuts({
-    inputRef: guessInputRef,
     playback,
     onSubmit: handleSubmit,
     canSubmit,

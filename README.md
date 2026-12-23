@@ -4,6 +4,8 @@ An interactive web game that challenges users to identify anime series by watchi
 
 ---
 
+> **Rebuild in progress.** The `nextjs` branch is the new Next.js version. `master` still runs the live site, so don't merge `nextjs` into it before launch.
+
 ## Table of Contents
 
 - Overview
@@ -35,7 +37,7 @@ An interactive web game that challenges users to identify anime series by watchi
 - Blurred videos for increased challenge.
 - Three guesses allowed per video.
 - Point system with score and accuracy at the end.
-- **Optional accounts** (email/password or Google/Discord) with persistent personal stats: games played, total correct, best score, average score, accuracy, and correct-answer streaks.
+- **Optional accounts** (email/password or Google/Discord) with persistent personal stats: games played, total correct, best score, average score and accuracy, plus a day streak for the Daily.
 - Guest play fully supported — signing in is never required.
 - Option to toggle between local and online databases for anime openings.
 - Input suggestions (autocomplete) for anime titles, with automatic failover across two independent APIs (Jikan, then AniList) plus a bundled offline list — suggestions keep working even during MyAnimeList outages.
@@ -97,7 +99,6 @@ Sign in from the top-right corner (email/password, Google, or Discord). When sig
 
 - **Games played**, **total correct**, and **best score** (best score only counts full 10-question games)
 - **Average score** and **accuracy**
-- **Current and longest streak** — streaks count consecutive correct rounds and carry across games; a missed round resets the current streak
 
 Daily results are saved too: **dailies played**, **top score** and **average points**, **perfect days** (all three at 8 seconds, 300 points), and your **day streak** (consecutive days with a finished daily, any score). Guests keep their daily progress and streak in the browser.
 
@@ -107,27 +108,33 @@ Stats are stored in [Supabase](https://supabase.com) (Postgres + auth). All stat
 
 ## Project Structure
 
-anime-guess-game\
-├── index.html # Vite entry point\
-├── src/\
-│&nbsp;&nbsp;&nbsp;├── main.jsx # React entry point (wraps App in AuthProvider)\
-│&nbsp;&nbsp;&nbsp;├── App.jsx # Top-level composition, video ref, keyboard shortcuts, stat recording\
-│&nbsp;&nbsp;&nbsp;├── styles.css # UI and layout styles\
-│&nbsp;&nbsp;&nbsp;├── data/ # Local fallback clip/answer data\
-│&nbsp;&nbsp;&nbsp;├── api/ # AnimeThemes.moe, Jikan/AniList autocomplete, and stats (Supabase) calls\
-│&nbsp;&nbsp;&nbsp;├── context/ # AuthContext (session state, sign in/up/out)\
-│&nbsp;&nbsp;&nbsp;├── lib/ # Supabase client setup\
-│&nbsp;&nbsp;&nbsp;├── hooks/ # Game state (score, guesses, rounds)\
-│&nbsp;&nbsp;&nbsp;└── components/ # UI components (video player, popups, auth, stats, etc.)\
-├── public/videos/ # Local video clips used in the game\
-├── supabase/schema.sql # Database schema: profiles table, RLS, record_game function\
-└── README.md # Documentation and development notes
+```
+src/
+├── app/          # Next.js page, layout and global styles
+├── components/   # UI; Game.tsx puts the screen together
+├── hooks/        # React glue: game state, Daily, video playback, shortcuts
+├── game/         # The rules: Daily picks, scoring, title matching, game state
+├── lib/          # Browser storage, Daily progress, pool loading, Supabase client
+├── api/          # AnimeThemes, Jikan/AniList autocomplete, stats
+├── context/      # Sign-in state
+└── data/         # Bundled Practice clips and their answers
+public/data/      # The Daily anime pool
+public/videos/    # Bundled Practice clips
+scripts/          # Pool builder, video compressor
+supabase/         # Database setup
+docs/             # Design, plans and decision records (docs/adr/)
+GLOSSARY.md       # What the game's terms mean
+```
+
+`src/game/` has no React or browser imports, so a server can run the same rules. Tests sit next to the code they cover.
 
 ---
 
 ## Technologies Used
 
-- **React** + **Vite**: UI and build tooling
+- **Next.js** + **React** + **TypeScript**: UI and build tooling
+- **Tailwind CSS**: styling
+- **Vitest**: tests
 - **Supabase**: authentication (email + OAuth) and Postgres-backed stat storage
 - Anime opening data fetched via public APIs:
   - [AnimeThemes.moe API](https://animethemes.moe/)
@@ -140,9 +147,9 @@ anime-guess-game\
 
 The game pulls its data from a few public web APIs (none require an API key):
 
-- **[AnimeThemes.moe API](https://api-docs.animethemes.moe/)** — `GET https://api.animethemes.moe/anime`. Fetches anime opening themes (filtered to OP-type themes, optionally by air year) along with their video files. The game picks the highest-quality clip per anime and builds the accepted-answer list from each show's title and slug. (`src/api/animeThemes.js`)
-- **[Jikan API v4](https://docs.api.jikan.moe/)** — `GET https://api.jikan.moe/v4/anime?q=...`. An unofficial MyAnimeList REST API; the primary source for the autocomplete dropdown, returning up to 5 TV anime matching the player's partial input. (`src/api/jikan.js`)
-- **[AniList API](https://docs.anilist.co/)** — `POST https://graphql.anilist.co`. Autocomplete fallback when Jikan is unreachable. Technically GraphQL rather than REST, but it fills the same role: searching anime titles during MyAnimeList outages. (`src/api/jikan.js`)
+- **[AnimeThemes.moe API](https://api-docs.animethemes.moe/)** — `GET https://api.animethemes.moe/anime`. Fetches anime opening themes (filtered to OP-type themes, optionally by air year) along with their video files. The game picks the highest-quality clip per anime and builds the accepted-answer list from each show's title and slug. (`src/api/animeThemes.ts`)
+- **[Jikan API v4](https://docs.api.jikan.moe/)** — `GET https://api.jikan.moe/v4/anime?q=...`. An unofficial MyAnimeList REST API; the primary source for the autocomplete dropdown, returning up to 5 TV anime matching the player's partial input. (`src/api/jikan.ts`)
+- **[AniList API](https://docs.anilist.co/)** — `POST https://graphql.anilist.co`. Autocomplete fallback when Jikan is unreachable. Technically GraphQL rather than REST, but it fills the same role: searching anime titles during MyAnimeList outages. (`src/api/jikan.ts`)
 - **[Supabase](https://supabase.com)** — the `supabase-js` client talks to Supabase's REST endpoints (`/auth/v1` for sign-in and `/rest/v1` for data/RPC) for accounts and stat storage. Stats are only written through the `record_game` database function. (`src/api/`, `src/lib/`)
 
 If all online sources are unavailable, the game falls back to the bundled local clip and title data in `src/data/`.
@@ -151,17 +158,22 @@ If all online sources are unavailable, the game falls back to the bundled local 
 
 ## Development
 
+Needs Node 22.18 or later.
+
 ```bash
 npm install
 npm run dev      # start the local dev server
-npm run build    # production build to dist/
-npm run preview  # preview the production build locally
-npm run build:pool  # rebuild the Daily anime pool (src/data/dailyPool.json)
+npm test         # run the tests
+npm run typecheck   # check types
+npm run build    # production build
+npm run start    # run the production build locally
+npm run build:pool  # rebuild the Daily anime pool (public/data/dailyPool.json)
+npm run optimize:videos  # compress Practice clips; do this before committing new ones
 ```
 
-**Daily pool.** `scripts/build-daily-pool.mjs` takes the 500 most popular TV anime from AniList, drops sequels, looks up each one's first clean opening on AnimeThemes, and writes `src/data/dailyPool.json` (about 330 anime). The file is committed so every player gets the same picks. Only rebuild it deliberately: a new pool reshuffles every future day's anime.
+**Daily pool.** `scripts/build-daily-pool.mjs` takes the 500 most popular TV anime from AniList, drops sequels, looks up each one's first clean opening on AnimeThemes, and writes `public/data/dailyPool.json` (about 330 anime). The file is committed so every player gets the same picks. Only rebuild it deliberately: a new pool reshuffles every future day's anime.
 
-**Preview other days.** In dev, add `?day=N` to the URL (e.g. `http://localhost:5173/?day=5`) to play Daily #N. Previews keep their progress separately, so they don't touch your real streak.
+**Preview other days.** In dev, add `?day=N` to the URL (e.g. `http://localhost:3000/?day=5`) to play Daily #N. Previews keep their progress separately, so they don't touch your real streak.
 
 To enable accounts locally, copy `.env.example` to `.env.local` and fill in your Supabase project's URL and anon key. Without these, the game runs in guest-only mode (no sign-in UI) — everything else works normally.
 
@@ -173,8 +185,8 @@ To enable accounts locally, copy `.env.example` to `.env.local` and fill in your
 2. Run `supabase/schema.sql` once in the SQL Editor — it creates the `profiles` table, row-level security policies, a signup trigger, and the `record_game` function (the only write path for stats).
    Then run `supabase/daily.sql` — it adds the `daily_results` table, the daily columns on `profiles`, and the `record_daily` function.
 3. **Authentication → Sign In / Providers**: Email is enabled by default (turning *Confirm email* off is recommended unless you configure custom SMTP — the built-in email service is heavily rate-limited). For Google/Discord, create OAuth apps pointing at `https://<project-ref>.supabase.co/auth/v1/callback` and paste their credentials in.
-4. **Authentication → URL Configuration**: set the Site URL to your deployed URL and add `http://localhost:5173/**` plus `https://<your-site>/**` to the redirect allowlist.
-5. Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as GitHub Actions secrets so the deploy workflow builds with them (see `.github/workflows/deploy.yml`). The anon key is safe to expose in the client bundle; row-level security is the access boundary.
+4. **Authentication → URL Configuration**: set the Site URL to your deployed URL and add `http://localhost:3000/**` plus `https://<your-site>/**` to the redirect allowlist.
+5. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` as environment variables on your host (for example, in Vercel's project settings). The anon key is safe to expose in the client bundle; row-level security is the access boundary.
 
 ---
 
@@ -184,7 +196,7 @@ To enable accounts locally, copy `.env.example` to `.env.local` and fill in your
 - Expand the local clip set; increase total rounds (score out of 10).
 - Add a symbol to indicate Easy/Medium/Hard difficulty for each clip.
 - Experimental: Audio-only mode for bonus points.
-- Leaderboards comparing stats across players.
+- A ten-anime Daily, a chart of how everyone scored, and a leaderboard for friends (see `docs/superpowers/specs/`).
 - Polish and refactor UI for accessibility and user experience.
 
 ---

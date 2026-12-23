@@ -85,7 +85,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: window.location.origin,
+        // The final slash matters: it has to match the "https://site/**"
+        // entry in Supabase's list of allowed redirect URLs.
+        redirectTo: `${window.location.origin}/`,
       },
     });
     if (error) throw error;

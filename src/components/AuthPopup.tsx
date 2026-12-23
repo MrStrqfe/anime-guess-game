@@ -67,7 +67,7 @@ export default function AuthPopup({ visible, onClose }: AuthPopupProps) {
           {isSignup ? "Create Account" : "Sign In"}
         </h2>
         <p className="m-0 mb-[22px] text-[13px] text-dim tracking-[-0.01em]">
-          Track your stats across games.
+          See your stats and keep your streak on any device.
         </p>
 
         {/* `auth-input` / `auth-error` stay as bare class hooks for the E2E scripts */}
@@ -127,7 +127,7 @@ export default function AuthPopup({ visible, onClose }: AuthPopupProps) {
           </button>
         </p>
         <p className="mt-2 mb-0 text-[12px] text-faint tracking-[-0.01em]">
-          You can keep playing as a guest — stats just won't be saved.
+          You can keep playing as a guest. Today's Daily comes with you when you sign in.
         </p>
       </div>
     </div>

@@ -31,13 +31,13 @@ An interactive web game that challenges users to identify anime series by watchi
 
 ## Features
 
-- **Daily mode** (the default screen): the same ten anime for everyone each day, drawn from the 1000 most popular TV anime. Clips unlock in stages (8s → 30s → 1 min) with a hint at each stage, and earlier guesses score more points. Results are shareable as an emoji grid, with a day streak and a countdown to the next puzzle.
+- **Daily mode** (the default screen): the same ten anime for everyone each day, drawn from the 1000 most popular TV anime. Clips unlock in stages (8s → 30s → 1 min) with a hint at each stage, and earlier guesses score more points. Results are shareable as an emoji grid, with a day streak and a countdown to the next Daily.
 - **Practice mode**: the original ten-round game, with Featured/Library clips and a year filter.
 - Guess anime by watching opening clips.
 - Blurred videos for increased challenge.
 - Three guesses allowed per video.
 - Point system with score and accuracy at the end.
-- **Optional accounts** (email/password or Google) with persistent personal stats: games played, total correct, best score, average score and accuracy, plus a day streak for the Daily.
+- **Optional accounts** (email/password or Google) with Daily stats that follow you to any device: dailies played, top score, average points, perfect days and day streak.
 - Guest play fully supported — signing in is never required.
 - Option to toggle between local and online databases for anime openings.
 - Input suggestions (autocomplete) for anime titles, with automatic failover across two independent APIs (Jikan, then AniList) plus a bundled offline list — suggestions keep working even during MyAnimeList outages.
@@ -71,11 +71,11 @@ Everyone gets the same ten anime each day, a mix of famous and lesser known; a n
    🟩🟩🟨🟩🟨🟧🟩🟨🟧🟥
    ```
    🟩 8s · 🟨 30s · 🟧 1 min · 🟥 missed
-5. Your progress is saved after every guess, so refreshing can't reset a round. Come back tomorrow to keep your day streak going.
+5. The server saves your progress after every guess, so you can leave and carry on later the same day. A Daily only counts once all ten are done. Come back tomorrow to keep your day streak going.
 
 ### Practice
 
-Switch to **Practice** at the top for a ten-round game you can replay any time.
+Switch to **Practice** at the top for a ten-round game you can replay any time. It keeps no stats.
 
 1. Click **Start Game**.
 2. Watch the blurred anime opening.
@@ -95,14 +95,14 @@ Switch to **Practice** at the top for a ten-round game you can replay any time.
 
 ## Accounts & Personal Stats
 
-Sign in from the top-right corner (email/password or Google). When signed in, every finished game is recorded to your profile and viewable under **My Stats**:
+Nobody needs an account to play. The first Daily guess creates a **Guest**, an anonymous player that remembers progress and streak in that browser. Guests who don't play for 90 days are deleted.
 
-- **Games played**, **total correct**, and **best score** (best score only counts full 10-question games)
-- **Average score** and **accuracy**
+Sign in from the top-right corner (email/password or Google) to see **My Stats** and play from any device:
 
-Daily results are saved too: **dailies played**, **top score** and **average points**, **perfect days** (all ten at 8 seconds, 1000 points), and your **day streak** (consecutive days with a finished daily, any score). Guests keep their daily progress and streak in the browser.
+- **Dailies played**, **top score**, **average points**, **perfect days** (1000 points) and **day streak** (consecutive days with a finished Daily, any score).
+- A new account keeps everything from the Guest who created it. An account with its own history only receives a recent Daily it hasn't started.
 
-Stats are stored in [Supabase](https://supabase.com) (Postgres + auth). All stat aggregation happens server-side in a database function — the client can only report a game's round results, never write stats directly. Guests can always play; their results just aren't saved.
+The server decides which anime are in the Daily, judges every guess and works out the stats. The browser never receives the answers in advance and can't write results itself.
 
 ---
 
@@ -110,15 +110,16 @@ Stats are stored in [Supabase](https://supabase.com) (Postgres + auth). All stat
 
 ```
 src/
-├── app/          # Next.js page, layout and global styles
+├── app/          # Next.js page, layout, global styles and the /api routes
 ├── components/   # UI; Game.tsx puts the screen together
 ├── hooks/        # React glue: game state, Daily, video playback, shortcuts
 ├── game/         # The rules: Daily picks, scoring, title matching, game state
-├── lib/          # Browser storage, Daily progress, pool loading, Supabase client
-├── api/          # AnimeThemes, Jikan/AniList autocomplete, stats
+├── lib/          # Browser storage, Supabase client, small helpers
+├── api/          # Browser calls: our own server, AnimeThemes, autocomplete
+├── server/       # Server only: judging, stats, database, the Daily pool
 ├── context/      # Sign-in state
 └── data/         # Bundled Practice clips and their answers
-public/data/      # The Daily anime pool
+public/data/      # Titles for the Daily's suggestions
 public/videos/    # Bundled Practice clips
 scripts/          # Pool builder, video compressor
 supabase/         # Database setup
@@ -126,7 +127,7 @@ docs/             # Design, plans and decision records (docs/adr/)
 GLOSSARY.md       # What the game's terms mean
 ```
 
-`src/game/` has no React or browser imports, so a server can run the same rules. Tests sit next to the code they cover.
+`src/game/` has no React or browser imports, so the browser and the server share the same rules. Tests sit next to the code they cover.
 
 ---
 
@@ -135,7 +136,8 @@ GLOSSARY.md       # What the game's terms mean
 - **Next.js** + **React** + **TypeScript**: UI and build tooling
 - **Tailwind CSS**: styling
 - **Vitest**: tests
-- **Supabase**: authentication (email + OAuth) and Postgres-backed stat storage
+- **Supabase**: Postgres database, accounts and Guests
+- **Drizzle ORM**: database queries from the server
 - Anime opening data fetched via public APIs:
   - [AnimeThemes.moe API](https://animethemes.moe/)
   - [Jikan.moe API](https://jikan.moe/) (primary autocomplete source)
@@ -150,7 +152,7 @@ The game pulls its data from a few public web APIs (none require an API key):
 - **[AnimeThemes.moe API](https://api-docs.animethemes.moe/)** — `GET https://api.animethemes.moe/anime`. Fetches anime opening themes (filtered to OP-type themes, optionally by air year) along with their video files. The game picks the highest-quality clip per anime and builds the accepted-answer list from each show's title and slug. (`src/api/animeThemes.ts`)
 - **[Jikan API v4](https://docs.api.jikan.moe/)** — `GET https://api.jikan.moe/v4/anime?q=...`. An unofficial MyAnimeList REST API; the primary source for the autocomplete dropdown, returning up to 5 TV anime matching the player's partial input. (`src/api/jikan.ts`)
 - **[AniList API](https://docs.anilist.co/)** — `POST https://graphql.anilist.co`. Autocomplete fallback when Jikan is unreachable. Technically GraphQL rather than REST, but it fills the same role: searching anime titles during MyAnimeList outages. (`src/api/jikan.ts`)
-- **[Supabase](https://supabase.com)** — the `supabase-js` client talks to Supabase's REST endpoints (`/auth/v1` for sign-in and `/rest/v1` for data/RPC) for accounts and stat storage. Stats are only written through the `record_game` database function. (`src/api/`, `src/lib/`)
+- **[Supabase](https://supabase.com)** — the browser uses `supabase-js` only to sign in. Daily guesses and stats go to this app's own `/api` routes, which use the database directly. (`src/app/api/`, `src/server/`)
 
 If all online sources are unavailable, the game falls back to the bundled local clip and title data in `src/data/`.
 
@@ -173,20 +175,21 @@ npm run optimize:videos  # compress Practice clips; do this before committing ne
 
 **Daily pool.** `scripts/build-daily-pool.mjs` takes the 1000 most popular TV anime from AniList, drops sequels, looks up each one's first clean opening on AnimeThemes, and writes `src/server/dailyPool.json` (about 700 anime, with answers) and `public/data/titles.json` (just the titles, for suggestions). Both are committed so every player gets the same picks. Only rebuild it deliberately: a new pool reshuffles every future day's anime.
 
-**Preview other days.** In dev, add `?day=N` to the URL (e.g. `http://localhost:3000/?day=5`) to play Daily #N. Previews keep their progress separately, so they don't touch your real streak.
+**Preview other days.** In dev, add `?day=N` to the URL (e.g. `http://localhost:3000/?day=5`) to play Daily #N.
 
-To enable accounts locally, copy `.env.example` to `.env.local` and fill in your Supabase project's URL and anon key. Without these, the game runs in guest-only mode (no sign-in UI) — everything else works normally.
+**Local database.** `npm run dev` keeps its own small Postgres in `.data/`, so nothing you play locally reaches the live database. Delete that folder to start over.
+
+To enable sign-in locally, copy `.env.example` to `.env.local` and fill in your Supabase project's URL and publishable key. Without them everything else still works.
 
 ---
 
 ## Supabase Setup (for your own deployment)
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Run `supabase/schema.sql` once in the SQL Editor — it creates the `profiles` table, row-level security policies, a signup trigger, and the `record_game` function (the only write path for stats).
-   Then run `supabase/daily.sql` — it adds the `daily_results` table, the daily columns on `profiles`, and the `record_daily` function.
-3. **Authentication → Sign In / Providers**: Email is enabled by default (turning *Confirm email* off is recommended unless you configure custom SMTP — the built-in email service is heavily rate-limited). For Google, create an OAuth app pointing at `https://<project-ref>.supabase.co/auth/v1/callback` and paste its credentials in.
+2. Run `supabase/daily_games.sql` once in the SQL Editor, then `supabase/cleanup.sql`, which deletes inactive Guests. (`schema.sql` and `daily.sql` belong to the old version of the site.)
+3. **Authentication → Sign In / Providers**: Email is enabled by default (turning *Confirm email* off is recommended unless you configure custom SMTP — the built-in email service is heavily rate-limited). For Google, create an OAuth app pointing at `https://<project-ref>.supabase.co/auth/v1/callback` and paste its credentials in. Turn on **Allow anonymous sign-ins** too, which Guests need.
 4. **Authentication → URL Configuration**: set the Site URL to your deployed URL and add `http://localhost:3000/**` plus `https://<your-site>/**` to the redirect allowlist.
-5. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` as environment variables on your host (for example, in Vercel's project settings). The anon key is safe to expose in the client bundle; row-level security is the access boundary.
+5. Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `DATABASE_URL` as environment variables on your host (for example, in Vercel's project settings). The first two are safe in the browser. `DATABASE_URL` is a secret; see `.env.example`.
 
 ---
 

@@ -1,26 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
-import { fetchMyStats, type ProfileStats } from "../api/stats";
+import { fetchStats } from "../api/daily";
+import type { DailyStats } from "../game/dailyView";
+import { currentDailyNumber } from "../lib/dayOverride";
 import Icon, { PATHS } from "./icons";
-
-// Average correct answers per game, one decimal place. "—" until the user
-// has played at least one game (also avoids dividing by zero).
-function formatAverage(stats: ProfileStats): string {
-  if (!stats.games_played) return "—";
-  return (stats.total_correct / stats.games_played).toFixed(1);
-}
-
-// Lifetime accuracy as a whole percentage, e.g. "73%". Same "—" guard as above.
-function formatAccuracy(stats: ProfileStats): string {
-  if (!stats.total_answered) return "—";
-  return `${Math.round((stats.total_correct / stats.total_answered) * 100)}%`;
-}
-
-// Average points per Daily, rounded. "—" before the first daily.
-function formatDailyAverage(stats: ProfileStats): string {
-  if (!stats.daily_played) return "—";
-  return String(Math.round((stats.daily_total_points ?? 0) / stats.daily_played));
-}
 
 interface Tile {
   value: string | number;
@@ -32,47 +15,46 @@ interface StatsPopupProps {
   onClose(): void;
 }
 
-// "My Stats" sheet: fetches the signed-in user's profile row from Supabase
-// each time it opens and lays the numbers out in a grid of quiet stat tiles.
+// "My Stats" sheet: an Account's Daily results. Practice keeps no stats.
 export default function StatsPopup({ visible, onClose }: StatsPopupProps) {
-  const { user } = useAuth();
-  const [stats, setStats] = useState<ProfileStats | null>(null);
+  const { user, getToken } = useAuth();
+  const [stats, setStats] = useState<DailyStats | null>(null);
   const [error, setError] = useState("");
+  const userId = user?.id;
 
   // Refetch on every open so the popup always shows the latest numbers
   // (stats may have changed since the last time it was opened).
   useEffect(() => {
-    if (!visible || !user) return;
+    if (!visible || !userId) return;
+    let cancelled = false;
     setStats(null);
     setError("");
-    fetchMyStats(user.id)
-      .then(setStats)
-      .catch(() => setError("Could not load your stats. Please try again."));
-  }, [visible, user]);
+    getToken()
+      .then((token) => {
+        if (!token) throw new Error("Not signed in");
+        return fetchStats(currentDailyNumber(), token);
+      })
+      .then((result) => {
+        if (!cancelled) setStats(result);
+      })
+      .catch(() => {
+        if (!cancelled) setError("Could not load your stats. Please try again.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [visible, userId, getToken]);
 
-  const statTiles: Tile[] = stats
+  const tiles: Tile[] = stats
     ? [
-        { value: stats.games_played, label: "Games Played" },
-        { value: stats.total_correct, label: "Total Correct" },
-        { value: `${stats.best_score}/10`, label: "Best Score" },
-        { value: formatAverage(stats), label: "Avg Score" },
-        { value: formatAccuracy(stats), label: "Accuracy" },
+        { value: stats.played, label: "Dailies Played" },
+        { value: stats.played ? stats.best : "—", label: "Top Score" },
+        { value: stats.played ? stats.average : "—", label: "Avg Points" },
+        { value: stats.perfect, label: "Perfect Days" },
+        { value: stats.streak.current, label: "Day Streak" },
+        { value: stats.streak.longest, label: "Best Day Streak" },
       ]
     : [];
-
-  // Daily columns come from supabase/daily.sql; skip the section if that
-  // migration hasn't been run on this project yet.
-  const dailyTiles: Tile[] =
-    stats && stats.daily_played !== undefined
-      ? [
-          { value: stats.daily_played, label: "Dailies Played" },
-          { value: stats.daily_best_points ?? 0, label: "Top Score" },
-          { value: formatDailyAverage(stats), label: "Avg Points" },
-          { value: stats.daily_perfect ?? 0, label: "Perfect Days" },
-          { value: stats.daily_current_streak ?? 0, label: "Day Streak" },
-          { value: stats.daily_longest_streak ?? 0, label: "Best Day Streak" },
-        ]
-      : [];
 
   return (
     <div className={`popup ${visible ? "" : "hidden"} z-[1050]`}>
@@ -91,28 +73,9 @@ export default function StatsPopup({ visible, onClose }: StatsPopupProps) {
           <p className="text-dim text-[14px] tracking-[-0.01em] my-6">Loading…</p>
         )}
 
-        {dailyTiles.length > 0 && (
-          <>
-            <SectionLabel>Daily</SectionLabel>
-            <TileGrid tiles={dailyTiles} />
-          </>
-        )}
-        {stats && (
-          <>
-            {dailyTiles.length > 0 && <SectionLabel>Practice</SectionLabel>}
-            <TileGrid tiles={statTiles} />
-          </>
-        )}
+        {stats && <TileGrid tiles={tiles} />}
       </div>
     </div>
-  );
-}
-
-function SectionLabel({ children }: { children: ReactNode }) {
-  return (
-    <p className="mt-5 mb-2.5 first-of-type:mt-0 text-left text-[13px] font-medium tracking-[0.06em] uppercase text-dim">
-      {children}
-    </p>
   );
 }
 

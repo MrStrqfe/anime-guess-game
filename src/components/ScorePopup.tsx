@@ -3,13 +3,10 @@ interface ScorePopupProps {
   score: number;
   totalQuestions: number;
   onPlayAgain(): void;
-  signedIn: boolean;
-  onOpenAuth: (() => void) | null;
 }
 
-// Game-over sheet with the final score and accuracy. Signed-in players see a
-// "saved" note; guests get a sign-in prompt (when auth is configured).
-export default function ScorePopup({ visible, score, totalQuestions, onPlayAgain, signedIn, onOpenAuth }: ScorePopupProps) {
+// Game-over sheet for Practice, with the final score and accuracy.
+export default function ScorePopup({ visible, score, totalQuestions, onPlayAgain }: ScorePopupProps) {
   const accuracy = Math.round((score / totalQuestions) * 100);
 
   return (
@@ -26,23 +23,6 @@ export default function ScorePopup({ visible, score, totalQuestions, onPlayAgain
           <span className="mx-[7px] opacity-50">·</span>
           <span id="accuracy">{accuracy}%</span> accuracy
         </p>
-        {signedIn && (
-          <p className="mt-4 mb-0 text-[13px] text-tert tracking-[-0.01em]">
-            Saved to your profile
-          </p>
-        )}
-        {!signedIn && onOpenAuth && (
-          <p className="mt-4 mb-0 text-[13px] text-tert tracking-[-0.01em]">
-            <button
-              type="button"
-              className="bg-transparent border-none p-0 text-link text-[13px] font-body cursor-pointer"
-              onClick={onOpenAuth}
-            >
-              Sign in
-            </button>{" "}
-            to save your stats
-          </p>
-        )}
         <button id="play-again-btn" className="cta-btn mt-[26px]" onClick={onPlayAgain}>
           Play Again
         </button>

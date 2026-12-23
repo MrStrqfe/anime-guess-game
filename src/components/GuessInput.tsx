@@ -8,6 +8,7 @@ interface GuessInputProps {
   onChange(value: string): void;
   onSubmitEnter(): void;
   submitVisible: boolean;
+  busy: boolean; // a guess is being judged
   onSubmit(): void;
 }
 
@@ -22,6 +23,7 @@ export default function GuessInput({
   onChange,
   onSubmitEnter,
   submitVisible,
+  busy,
   onSubmit,
 }: GuessInputProps) {
   const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
@@ -83,6 +85,7 @@ export default function GuessInput({
           ref={inputRef}
           placeholder="Name this anime…"
           autoComplete="off"
+          readOnly={busy}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
@@ -112,7 +115,9 @@ export default function GuessInput({
           id="submit-btn"
           className="h-[46px] px-[26px] rounded-[980px] border-none bg-accent text-white
             font-medium text-[15px] tracking-[-0.01em] cursor-pointer shrink-0
-            transition-colors duration-200 hover:bg-accent-hover"
+            transition-colors duration-200 hover:bg-accent-hover
+            disabled:opacity-60 disabled:cursor-wait"
+          disabled={busy}
           onClick={onSubmit}
         >
           Submit

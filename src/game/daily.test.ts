@@ -4,7 +4,7 @@ import {
   getDailyAnime,
   getDailyNumber,
   MAX_DAILY_POINTS,
-  msUntilNextPuzzle,
+  msUntilNextDaily,
   pointsFor,
   searchTitles,
   stageIndex,
@@ -97,7 +97,7 @@ test("clock changes never skip or repeat a day", () => {
 });
 
 test("the countdown runs to the next local midnight", () => {
-  expect(msUntilNextPuzzle(new Date(2026, 11, 22, 23, 59, 30))).toBe(30_000);
+  expect(msUntilNextDaily(new Date(2026, 11, 22, 23, 59, 30))).toBe(30_000);
 });
 
 test("each stage is worth fewer points, and a miss is worth none", () => {

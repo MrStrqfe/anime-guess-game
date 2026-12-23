@@ -1,83 +1,133 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { recordDaily } from "../api/stats";
-import { getDailyAnime, MAX_GUESSES, searchTitles, type PoolAnime } from "../game/daily";
-import type { ClipMap, GameState } from "../game/reducer";
-import { loadDailyPool } from "../lib/dailyPoolLoader";
-import {
-  currentStreak,
-  loadProgress,
-  loadStreak,
-  recordFinished,
-  saveProgress,
-} from "../lib/dailyProgress";
-import { currentPuzzleNumber } from "../lib/dayOverride";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ApiError, fetchDaily, sendGuess } from "../api/daily";
+import { searchTitles, type TitleEntry } from "../game/daily";
+import type { DailyView } from "../game/dailyView";
+import type { GameState } from "../game/reducer";
+import { currentDailyNumber } from "../lib/dayOverride";
 import { reloadPage } from "../lib/reloadPage";
 import type { GameActions } from "./useGameState";
 
 interface DailyOptions {
   state: GameState;
   actions: GameActions;
-  userId: string | null;
-  autoStart: boolean; // start as soon as the pool loads (returning players)
-  onPoolError(): void;
+  auth: {
+    userId: string | null; // null for Guests
+    loading: boolean;
+    getToken(): Promise<string | null>;
+    ensurePlayer(): Promise<string>;
+  };
+  autoStart: boolean; // show the Daily as soon as it loads (returning players)
+  onLoadError(): void;
+  onSendError(): void;
 }
 
-// Everything around the Daily that isn't a game rule: loading the pool,
-// starting or resuming today's Daily, saving progress, and recording the
-// finished result.
-export function useDaily({ state, actions, userId, autoStart, onPoolError }: DailyOptions) {
+// Connects the Daily to the server: loads the player's Daily, sends their
+// guesses, and picks up the next one after midnight.
+export function useDaily({ state, actions, auth, autoStart, onLoadError, onSendError }: DailyOptions) {
   const isDaily = state.mode === "daily";
+  const { userId, loading, getToken, ensurePlayer } = auth;
 
-  // Today's puzzle is fixed for the life of the page; a new day is picked up
-  // by reloading (see below).
-  const [puzzleNumber] = useState(() => currentPuzzleNumber());
-  // The pool is fetched as a separate file; null until it arrives.
-  const [pool, setPool] = useState<PoolAnime[] | null>(null);
-  // Set when the Daily should start but the pool may not have loaded yet;
-  // the effect below starts it as soon as both are true.
-  const [requested, setRequested] = useState(autoStart);
-  const [streak, setStreak] = useState(() => {
-    const saved = loadStreak();
-    return { current: currentStreak(saved, puzzleNumber), longest: saved.longest };
-  });
-
-  const anime = useMemo(() => (pool ? getDailyAnime(pool, puzzleNumber) : []), [pool, puzzleNumber]);
-  const search = useCallback((query: string) => (pool ? searchTitles(pool, query) : []), [pool]);
-
-  // The clip map the game reducer expects, in play order. The display title
-  // goes first so the result sheet reveals it; `hints` unlock stage by stage.
-  const clips = useMemo<ClipMap>(
-    () =>
-      Object.fromEntries(
-        anime.map(({ videoUrl, title, answers, hints }) => [
-          videoUrl,
-          { answers: [title, ...answers.filter((answer) => answer !== title)], hints },
-        ])
-      ),
-    [anime]
-  );
+  // Fixed for the life of the page, so a Daily can be finished after
+  // midnight. A new day is picked up by reloading (see below).
+  const [dailyNumber] = useState(currentDailyNumber);
 
   // Loading can finish long after it started, so always call the latest
-  // onPoolError rather than the one from that render.
-  const onPoolErrorRef = useRef(onPoolError);
-  onPoolErrorRef.current = onPoolError;
-  const poolFailedRef = useRef(false);
+  // callback rather than the one from that render.
+  const onLoadErrorRef = useRef(onLoadError);
+  onLoadErrorRef.current = onLoadError;
 
-  // The loader retries by itself; this gives up once it does, until the
-  // player asks for the Daily again.
-  const loadPool = useCallback(() => {
-    poolFailedRef.current = false;
-    loadDailyPool()
-      .then(setPool)
-      .catch((error) => {
-        console.error("Failed to load the daily pool:", error);
-        poolFailedRef.current = true;
-        setRequested(false);
-        onPoolErrorRef.current();
-      });
+  const latestLoadRef = useRef(0);
+  // Whether the Daily is on screen, or should be once it has loaded.
+  const wantedRef = useRef(autoStart);
+  const preloadRef = useRef<Promise<DailyView> | null>(null);
+  const request = useCallback(
+    async () => fetchDaily(dailyNumber, await getToken()),
+    [dailyNumber, getToken]
+  );
+
+  // Loads the player's Daily and shows it. Only the newest load counts, so a
+  // slow answer can't replace a newer one or pull the player out of Practice.
+  const load = useCallback(async () => {
+    const turn = ++latestLoadRef.current;
+    wantedRef.current = true;
+    const loadingView = preloadRef.current ?? request();
+    preloadRef.current = null;
+    try {
+      const view = await loadingView;
+      if (turn === latestLoadRef.current) actions.showDaily(view);
+    } catch (error) {
+      if (turn !== latestLoadRef.current) return;
+      wantedRef.current = false;
+      console.error("Failed to load the Daily:", error);
+      onLoadErrorRef.current();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request]);
+
+  // The first load waits until it's known who is playing. After that, signing
+  // in or out loads the Daily again, because each player has their own.
+  const loadedForRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (loading || loadedForRef.current === userId) return;
+    loadedForRef.current = userId;
+    preloadRef.current = null;
+    if (wantedRef.current) {
+      load();
+    } else if (state.phase === "intro") {
+      // Still reading How to Play: have the Daily ready for when they start.
+      preloadRef.current = request();
+      preloadRef.current.catch(() => {}); // load() reports it
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loading, userId]);
+
+  function start() {
+    if (currentDailyNumber() !== dailyNumber) reloadPage(); // a new day has begun
+    else load();
+  }
+
+  // Sends a guess, or a Skip (null). Creates a Guest on the very first one.
+  const sendingRef = useRef(false);
+  async function guess(text: string | null) {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    actions.startSending();
+    try {
+      const token = await ensurePlayer();
+      const result = await sendGuess(
+        {
+          dailyNumber,
+          round: state.questionsAnswered,
+          remainingGuesses: state.remainingGuesses,
+          guess: text,
+        },
+        token
+      );
+      actions.showJudgement(result, text === null);
+    } catch (error) {
+      console.error("Failed to send the guess:", error);
+      actions.stopSending();
+      // Left open for so long that the server no longer accepts this Daily.
+      const isClosed = error instanceof ApiError && error.status === 400;
+      if (isClosed && currentDailyNumber() !== dailyNumber) reloadPage();
+      else onSendError();
+    } finally {
+      sendingRef.current = false;
+    }
+  }
+
+  // Suggestions. Without the list, the guess box still looks titles up online.
+  const [titles, setTitles] = useState<TitleEntry[]>([]);
+  useEffect(() => {
+    fetch("/data/titles.json")
+      .then((response) => {
+        if (!response.ok) throw new Error(`Status ${response.status}`);
+        return response.json();
+      })
+      .then(setTitles)
+      .catch((error) => console.error("Failed to load the title list:", error));
   }, []);
-
-  useEffect(loadPool, [loadPool]);
+  const search = useCallback((query: string) => searchTitles(titles, query), [titles]);
 
   // Pick up the new day when the results have been left open past midnight,
   // including on a computer that was asleep at the time. A Daily finished
@@ -85,7 +135,7 @@ export function useDaily({ state, actions, userId, autoStart, onPoolError }: Dai
   const showingResults = isDaily && state.phase === "gameOver";
   useEffect(() => {
     if (!showingResults) return;
-    const isNewDay = () => currentPuzzleNumber() !== puzzleNumber;
+    const isNewDay = () => currentDailyNumber() !== dailyNumber;
     const check = () => {
       if (!document.hidden && isNewDay()) reloadPage();
     };
@@ -97,65 +147,17 @@ export function useDaily({ state, actions, userId, autoStart, onPoolError }: Dai
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("focus", check);
     };
-  }, [showingResults, puzzleNumber]);
-
-  function start() {
-    if (currentPuzzleNumber() !== puzzleNumber) {
-      reloadPage(); // a new day has begun since the page loaded
-      return;
-    }
-    setRequested(true);
-    if (poolFailedRef.current) loadPool();
-  }
-
-  // Start today's Daily, resuming any saved progress (or going straight to
-  // the results if it's already done).
-  useEffect(() => {
-    if (!pool || !requested) return;
-    setRequested(false);
-    actions.startDaily(clips, puzzleNumber, loadProgress(puzzleNumber) ?? {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pool, requested, clips, puzzleNumber]);
-
-  // Save progress after every guess, so a refresh can't reset guesses. Once a
-  // round is revealed its guesses are spent, so the next round starts with a
-  // full set.
-  useEffect(() => {
-    if (!isDaily || state.puzzleNumber !== puzzleNumber) return;
-    saveProgress(puzzleNumber, {
-      attempts: state.roundAttempts,
-      remainingGuesses: state.revealed ? MAX_GUESSES : state.remainingGuesses,
-    });
-  }, [isDaily, state.puzzleNumber, state.roundAttempts, state.remainingGuesses, state.revealed, puzzleNumber]);
-
-  // When today's last anime is answered: update the browser streak, and for
-  // signed-in players record the result to their account (the server ignores
-  // repeats, so revisits are harmless and pick up the account's streak).
-  const done = isDaily && state.roundAttempts.length >= state.totalQuestions;
-  useEffect(() => {
-    if (!done || state.puzzleNumber !== puzzleNumber) return;
-    const local = recordFinished(puzzleNumber, state.roundAttempts);
-    setStreak({ current: local.current, longest: local.longest });
-    if (!userId) return;
-    let cancelled = false;
-    recordDaily(puzzleNumber, state.roundAttempts)
-      .then((server) => {
-        if (!cancelled && server) setStreak({ current: server.current, longest: server.longest });
-      })
-      .catch(console.error);
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [done, userId]);
+  }, [showingResults, dailyNumber]);
 
   return {
-    puzzleNumber,
-    anime,
-    streak,
+    dailyNumber,
     search,
     start,
-    // Stops a still-loading pool from pulling the player back into the Daily.
-    cancelStart: () => setRequested(false),
+    guess,
+    // Call when leaving for Practice, so a Daily still loading can't replace it.
+    cancelStart: () => {
+      latestLoadRef.current++;
+      wantedRef.current = false;
+    },
   };
 }

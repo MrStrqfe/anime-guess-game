@@ -1,14 +1,9 @@
 import { useReducer, useCallback } from "react";
 import { fallbackClips } from "../data/fallbackClips";
 import { fetchAnimeThemes } from "../api/animeThemes";
-import type { Attempt } from "../game/daily";
-import { initialState, reducer, type ClipMap } from "../game/reducer";
+import type { DailyView, GuessResult } from "../game/dailyView";
+import { initialState, reducer } from "../game/reducer";
 import { isCorrectGuess } from "../game/titles";
-
-export interface DailyProgress {
-  attempts?: Attempt[];
-  remainingGuesses?: number;
-}
 
 type SelectYearResult = { ok: true } | { ok: false; reason: "empty" | "network" };
 
@@ -25,10 +20,18 @@ export function useGameState() {
     dispatch({ type: "START_GAME", videoClips: fallbackClips });
   }, []);
 
-  // Daily: `videoClips` is today's anime in play order; `progress` is
-  // what lib/dailyProgress saved ({ attempts, remainingGuesses }), if any.
-  const startDaily = useCallback((videoClips: ClipMap, puzzleNumber: number, progress: DailyProgress = {}) => {
-    dispatch({ type: "START_DAILY", videoClips, puzzleNumber, ...progress });
+  // Daily: shows what the server answered. useDaily does the asking.
+  const showDaily = useCallback((view: DailyView) => {
+    dispatch({ type: "DAILY_LOADED", view });
+  }, []);
+  const startSending = useCallback(() => {
+    dispatch({ type: "DAILY_SENDING" });
+  }, []);
+  const showJudgement = useCallback((result: GuessResult, skipped: boolean) => {
+    dispatch({ type: "DAILY_JUDGED", result, skipped });
+  }, []);
+  const stopSending = useCallback(() => {
+    dispatch({ type: "DAILY_SEND_FAILED" });
   }, []);
 
   // Switches between the bundled local clips and the AnimeThemes.moe online
@@ -70,7 +73,7 @@ export function useGameState() {
     dispatch({ type: "SET_GUESS", value });
   }, []);
 
-  // Checks a guess against the accepted answers for the current clip
+  // Practice: checks a guess against the accepted answers for the current clip
   // (case- and punctuation-insensitive) and routes to the right outcome:
   // correct, wrong but with guesses left, or wrong on the last guess (which
   // reveals the answer).
@@ -90,15 +93,6 @@ export function useGameState() {
     [state.currentAcceptedAnswers, state.remainingGuesses]
   );
 
-  // Daily: spend a turn without guessing, which unlocks the next stage (longer
-  // clip + a hint). On the last stage it gives up and reveals the answer.
-  const skip = useCallback(() => {
-    dispatch({
-      type: state.remainingGuesses - 1 <= 0 ? "SUBMIT_INCORRECT_FINAL" : "SUBMIT_INCORRECT_RETRY",
-      skipped: true,
-    });
-  }, [state.remainingGuesses]);
-
   const showValidationMessage = useCallback(() => {
     dispatch({ type: "SHOW_VALIDATION" });
   }, []);
@@ -115,12 +109,14 @@ export function useGameState() {
     state,
     actions: {
       startGame,
-      startDaily,
+      showDaily,
+      startSending,
+      showJudgement,
+      stopSending,
       toggleClipSource,
       selectYear,
       setGuessValue,
       submitGuess,
-      skip,
       showValidationMessage,
       continueAfterReveal,
       playAgain,

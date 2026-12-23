@@ -4,7 +4,6 @@ import { useGameState } from "../hooks/useGameState";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import { useVideoPlayback } from "../hooks/useVideoPlayback";
 import { useAuth } from "../context/AuthContext";
-import { recordGame } from "../api/stats";
 import { MAX_GUESSES, STAGE_SECONDS, STAGE_POINTS, stageIndex, stageLimit } from "../game/daily";
 import type { GameState } from "../game/reducer";
 import { readItem, writeItem } from "../lib/storage";
@@ -43,16 +42,16 @@ const DAILY_BLUR: Record<number, { px: number; scale: number }> = {
 
 export default function Game() {
   const { state, actions } = useGameState();
-  const { user, enabled: authEnabled } = useAuth();
+  const { user, loading: authLoading, getToken, ensurePlayer } = useAuth();
   const isDaily = state.mode === "daily";
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const guessInputRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const [sourceLoading, setSourceLoading] = useState(false);
-  // Toast for clip-source failures (year with no clips, network errors).
+  // Toast for anything that couldn't be loaded or sent.
   // Same trigger-counter pattern as the guess-validation toast.
-  const [sourceError, setSourceError] = useState({ trigger: 0, text: "" });
+  const [errorToast, setErrorToast] = useState({ trigger: 0, text: "" });
   const [authPopupOpen, setAuthPopupOpen] = useState(false);
   const [statsPopupOpen, setStatsPopupOpen] = useState(false);
   // Media pill shows while the pointer is over the video or playback is paused.
@@ -70,19 +69,20 @@ export default function Game() {
   const daily = useDaily({
     state,
     actions,
-    userId: user?.id ?? null,
+    auth: { userId: user?.id ?? null, loading: authLoading, getToken, ensurePlayer },
     // Returning players skip the intro and go straight into the Daily.
     autoStart: !introOpen,
-    // Practice runs on bundled clips, so it works without the pool. If the
+    // Practice runs on bundled clips, so it works without the server. If the
     // player is already in a Practice game, leave it running.
-    onPoolError: () => {
-      showSourceError("Couldn't load today's daily, so here's Practice instead");
+    onLoadError: () => {
+      showError("Couldn't load today's daily, so here's Practice instead");
       if (isDaily) actions.startGame();
     },
+    onSendError: () => showError("Couldn't send your guess — try again"),
   });
 
-  function showSourceError(text: string) {
-    setSourceError((prev) => ({ trigger: prev.trigger + 1, text }));
+  function showError(text: string) {
+    setErrorToast((prev) => ({ trigger: prev.trigger + 1, text }));
   }
 
   // Closes the How to Play popup; on a first visit this also starts the daily.
@@ -92,8 +92,8 @@ export default function Game() {
     if (state.phase === "intro") daily.start();
   }
 
-  // Daily <-> Practice. Leaving the daily is safe: its progress is saved
-  // after every guess and restored when switching back. A practice game in
+  // Daily <-> Practice. Leaving the Daily is safe: the server saves every
+  // guess, and it is loaded again when switching back. A practice game in
   // progress is discarded.
   function handleModeChange(mode: GameState["mode"]) {
     videoRef.current?.pause();
@@ -103,22 +103,6 @@ export default function Game() {
       actions.startGame();
     }
   }
-
-  // Record the finished game to the signed-in player's profile, exactly once
-  // per gameOver (the ref guard keeps StrictMode's double-invoked effects and
-  // dependency changes from writing duplicates; it resets when a new game starts).
-  const recordedRef = useRef(false);
-  useEffect(() => {
-    if (state.phase !== "gameOver") {
-      recordedRef.current = false;
-      return;
-    }
-    // Daily results are recorded separately (in useDaily), not as practice games.
-    if (state.mode !== "practice") return;
-    if (recordedRef.current || !user || state.roundResults.length === 0) return;
-    recordedRef.current = true;
-    recordGame(state.roundResults).catch(console.error);
-  }, [state.phase, state.mode, user, state.roundResults]);
 
   // Wrong-but-not-final guess: shake the input (±3px, Apple-subtle) and
   // refocus it for the next attempt.
@@ -185,24 +169,27 @@ export default function Game() {
   }, [state.roundResult]);
 
   // Submits the current guess. Empty guesses just show a validation nudge;
-  // real ones pause the video and hand off to the game logic for scoring.
+  // real ones pause the video and go to be judged: by the server in the Daily,
+  // here in Practice.
+  const canSubmit = state.submitVisible && !state.sending;
   function handleSubmit() {
-    if (!state.submitVisible) return;
+    if (!canSubmit) return;
     const guess = state.guessValue.trim();
     if (guess === "") {
       actions.showValidationMessage();
       return;
     }
     videoRef.current?.pause();
-    actions.submitGuess(guess);
+    if (isDaily) daily.guess(guess);
+    else actions.submitGuess(guess);
   }
 
   // Daily: spend a turn without guessing to unlock the next stage, or give
   // up on the last one.
   function handleSkip() {
-    if (!state.submitVisible) return;
+    if (!canSubmit) return;
     videoRef.current?.pause();
-    actions.skip();
+    daily.guess(null);
   }
 
   // Dismisses the round-result sheet and moves on. Between rounds the card
@@ -244,7 +231,7 @@ export default function Game() {
     setSourceLoading(true);
     const ok = await actions.toggleClipSource();
     setSourceLoading(false);
-    if (!ok) showSourceError("Couldn't load the Library — try again later");
+    if (!ok) showError("Couldn't load the Library — try again later");
   }
 
   // Restricts the game to a single year (online-only) or back to all years.
@@ -254,7 +241,7 @@ export default function Game() {
     const result = await actions.selectYear(year);
     setSourceLoading(false);
     if (!result.ok) {
-      showSourceError(
+      showError(
         result.reason === "empty"
           ? `No clips found for ${year}`
           : "Couldn't load clips — check your connection"
@@ -266,7 +253,7 @@ export default function Game() {
     inputRef: guessInputRef,
     playback,
     onSubmit: handleSubmit,
-    canSubmit: state.submitVisible,
+    canSubmit,
   });
 
   // While the round-result sheet is open, Enter dismisses it (matches its
@@ -288,7 +275,6 @@ export default function Game() {
     stage < STAGE_SECONDS.length - 1
       ? `Skip +${STAGE_SECONDS[stage + 1] - STAGE_SECONDS[stage]}s`
       : "Give up";
-  const currentHints = state.videoClips[state.currentClipUrl]?.hints ?? [];
   const lastAttempt = state.roundAttempts[state.roundAttempts.length - 1];
 
   return (
@@ -354,11 +340,10 @@ export default function Game() {
               limit={clipLimit}
               skipLabel={skipLabel}
               onSkip={handleSkip}
-              disabled={!state.submitVisible}
+              disabled={!canSubmit}
             />
             <HintList
-              hints={currentHints}
-              unlocked={state.revealed ? currentHints.length : stage}
+              hints={state.hints}
               unlockAt={STAGE_SECONDS.slice(1).map((s) => (s >= 60 ? `${s / 60}:00` : `${s}s`))}
             />
           </>
@@ -371,6 +356,7 @@ export default function Game() {
           onChange={actions.setGuessValue}
           onSubmitEnter={handleSubmit}
           submitVisible={state.submitVisible}
+          busy={state.sending}
           onSubmit={handleSubmit}
         />
 
@@ -381,7 +367,7 @@ export default function Game() {
             maxGuesses={MAX_GUESSES}
             round={state.questionsAnswered + 1}
             totalRounds={state.totalQuestions}
-            label={isDaily ? `Daily #${daily.puzzleNumber}` : undefined}
+            label={isDaily ? `Daily #${daily.dailyNumber}` : undefined}
           />
           {/* Clip source and year only apply to Practice. */}
           {!isDaily && (
@@ -411,7 +397,7 @@ export default function Game() {
           message="Please enter your guess before submitting"
           tone="info"
         />
-        <PopupMessage id="source-error-message" trigger={sourceError.trigger} message={sourceError.text} />
+        <PopupMessage id="source-error-message" trigger={errorToast.trigger} message={errorToast.text} />
       </div>
 
       <RoundResultPopup
@@ -433,10 +419,7 @@ export default function Game() {
 
       <DailyResultPopup
         visible={isDaily && state.phase === "gameOver"}
-        puzzleNumber={daily.puzzleNumber}
-        titles={daily.anime.map((anime) => anime.title)}
-        attempts={state.roundAttempts}
-        streak={daily.streak}
+        view={state.dailyView}
         onPractice={() => handleModeChange("practice")}
       />
 
@@ -447,8 +430,6 @@ export default function Game() {
         // number of rounds played (|| guards the 0/0 NaN-accuracy case).
         totalQuestions={state.questionsAnswered || state.totalQuestions}
         onPlayAgain={actions.playAgain}
-        signedIn={Boolean(user)}
-        onOpenAuth={authEnabled ? () => setAuthPopupOpen(true) : null}
       />
 
       <AuthPopup visible={authPopupOpen} onClose={() => setAuthPopupOpen(false)} />

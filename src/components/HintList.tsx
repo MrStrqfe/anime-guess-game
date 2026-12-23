@@ -1,17 +1,16 @@
 interface HintListProps {
-  hints: string[];
-  unlocked: number;
-  unlockAt: string[];
+  hints: string[]; // the unlocked ones, in order
+  unlockAt: string[]; // when each hint unlocks
 }
 
 // Daily mode hints. One row per hint: unlocked ones show their text, locked
-// ones say when they unlock. Both rows are always shown so the card doesn't
+// ones say when they unlock. Every row is always shown so the card doesn't
 // jump in height when a hint appears.
-export default function HintList({ hints, unlocked, unlockAt }: HintListProps) {
+export default function HintList({ hints, unlockAt }: HintListProps) {
   return (
     <ul className="mt-3 mb-0 p-0 list-none flex flex-col gap-1.5" aria-label="Hints">
-      {hints.map((hint, i) => {
-        const open = i < unlocked;
+      {unlockAt.map((time, i) => {
+        const open = i < hints.length;
         return (
           <li
             key={i}
@@ -21,7 +20,7 @@ export default function HintList({ hints, unlocked, unlockAt }: HintListProps) {
           >
             <span className={`shrink-0 font-medium ${open ? "text-light" : ""}`}>Hint {i + 1}</span>
             <span className="min-w-0 break-words">
-              {open ? hint : `Unlocks at ${unlockAt[i]}`}
+              {open ? hints[i] : `Unlocks at ${time}`}
             </span>
           </li>
         );

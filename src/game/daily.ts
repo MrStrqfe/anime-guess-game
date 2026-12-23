@@ -131,7 +131,7 @@ export function getDailyAnime(pool: PoolAnime[], dailyNumber: number): PoolAnime
 }
 
 // Milliseconds until the next local midnight (the next Daily).
-export function msUntilNextPuzzle(now: Date = new Date()): number {
+export function msUntilNextDaily(now: Date = new Date()): number {
   const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   return midnight.getTime() - now.getTime();
 }

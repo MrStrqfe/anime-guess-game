@@ -2,25 +2,46 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fetchAnimeThemes } from "../api/animeThemes";
+import { ApiError, fetchDaily, sendGuess } from "../api/daily";
 import { AuthProvider } from "../context/AuthContext";
-import { getDailyNumber, type PoolAnime } from "../game/daily";
-import { loadDailyPool } from "../lib/dailyPoolLoader";
+import type { Attempt } from "../game/daily";
+import type { DailyView, GuessResult } from "../game/dailyView";
 import { reloadPage } from "../lib/reloadPage";
 import Game from "./Game";
 
-vi.mock("../lib/dailyPoolLoader");
+vi.mock("../api/daily", async (original) => ({
+  ...(await original<typeof import("../api/daily")>()),
+  fetchDaily: vi.fn(),
+  sendGuess: vi.fn(),
+}));
 vi.mock("../api/animeThemes");
 vi.mock("../lib/reloadPage");
+vi.mock("../lib/devGuest", () => ({
+  devGuestToken: () => "guest",
+  createDevGuest: () => "guest",
+  forgetDevGuest: () => {},
+}));
 vi.mock("../api/jikan", () => ({ fetchSuggestions: async () => [] }));
 
-const pool: PoolAnime[] = Array.from({ length: 30 }, (_, i) => ({
-  anilistId: i,
-  malId: i,
-  title: `Anime ${i}`,
-  answers: [`Anime ${i}`],
-  hints: [`First hint ${i}`, `Second hint ${i}`],
-  videoUrl: `https://clips.test/${i}.webm`,
-}));
+// The server's answer once `attempts` are done.
+function view(attempts: Attempt[] = [], remainingGuesses = 3): DailyView {
+  const finished = attempts.length === 10;
+  return {
+    dailyNumber: 45,
+    attempts,
+    titles: attempts.map((_, i) => `Anime ${i}`),
+    points: attempts.length * 100,
+    finished,
+    current: finished
+      ? null
+      : {
+          clipUrl: `https://clips.test/${attempts.length}.webm`,
+          hints: ["First hint", "Second hint"].slice(0, 3 - remainingGuesses),
+          remainingGuesses,
+        },
+    streak: { current: 4, longest: 9 },
+  };
+}
 
 const renderGame = () =>
   render(
@@ -30,7 +51,9 @@ const renderGame = () =>
   );
 
 beforeEach(() => {
-  vi.mocked(reloadPage).mockClear();
+  vi.clearAllMocks();
+  vi.mocked(fetchDaily).mockResolvedValue(view());
+  vi.stubGlobal("fetch", async () => Response.json([])); // titles.json
   localStorage.clear();
   localStorage.setItem("intro-seen", "true");
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -47,27 +70,24 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test("falls back to Practice when the pool cannot load", async () => {
-  vi.mocked(loadDailyPool).mockRejectedValue(new Error("offline"));
+test("the Daily falls back to Practice when the server cannot be reached", async () => {
+  vi.mocked(fetchDaily).mockRejectedValue(new Error("offline"));
   renderGame();
   await screen.findByText("Couldn't load today's daily, so here's Practice instead");
   expect(screen.getByText("Practice").getAttribute("aria-pressed")).toBe("true");
 });
 
 test("a returning player resumes today's Daily with their spent guesses", async () => {
-  vi.mocked(loadDailyPool).mockResolvedValue(pool);
-  localStorage.setItem(
-    `daily-${getDailyNumber(new Date())}`,
-    JSON.stringify({ attempts: [1], remainingGuesses: 1 })
-  );
+  vi.mocked(fetchDaily).mockResolvedValue(view([1], 1));
   renderGame();
   await screen.findByText("Give up"); // the last stage's label
   expect(document.querySelector("#score")?.textContent).toBe("100");
+  screen.getByText("Second hint");
 });
 
 test("a new player sees How to Play before the Daily starts", async () => {
   localStorage.clear();
-  vi.mocked(loadDailyPool).mockResolvedValue(pool);
+  vi.mocked(fetchDaily).mockResolvedValue(view());
   renderGame();
   expect(screen.queryByText(/^Skip/)).toBeNull();
   fireEvent.click(screen.getByText("Start Game"));
@@ -75,7 +95,7 @@ test("a new player sees How to Play before the Daily starts", async () => {
 });
 
 test("tells the player when the Library cannot load, and keeps their game", async () => {
-  vi.mocked(loadDailyPool).mockResolvedValue(pool);
+  vi.mocked(fetchDaily).mockResolvedValue(view());
   vi.mocked(fetchAnimeThemes).mockRejectedValue(new Error("503"));
   renderGame();
   fireEvent.click(screen.getByText("Practice"));
@@ -87,8 +107,8 @@ test("tells the player when the Library cannot load, and keeps their game", asyn
   expect(clip()).toBe(before);
 });
 
-test("choosing Daily after the pool failed tries again", async () => {
-  vi.mocked(loadDailyPool).mockRejectedValueOnce(new Error("offline")).mockResolvedValue(pool);
+test("choosing Daily after it failed to load tries again", async () => {
+  vi.mocked(fetchDaily).mockRejectedValueOnce(new Error("offline")).mockResolvedValue(view());
   renderGame();
   await screen.findByText("Couldn't load today's daily, so here's Practice instead");
   fireEvent.click(screen.getByText("Daily"));
@@ -96,32 +116,100 @@ test("choosing Daily after the pool failed tries again", async () => {
 });
 
 test("a failed retry keeps the Practice game in progress", async () => {
-  vi.mocked(loadDailyPool).mockRejectedValue(new Error("offline"));
+  vi.mocked(fetchDaily).mockRejectedValue(new Error("offline"));
   renderGame();
   await screen.findByText("Couldn't load today's daily, so here's Practice instead");
   fireEvent.change(screen.getByPlaceholderText("Name this anime…"), { target: { value: "wrong" } });
   fireEvent.click(screen.getByText("Submit"));
   await screen.findByText("Not quite — 2 guesses left");
-  const calls = vi.mocked(loadDailyPool).mock.calls.length;
+  const calls = vi.mocked(fetchDaily).mock.calls.length;
   fireEvent.click(screen.getByText("Daily"));
-  await waitFor(() => expect(vi.mocked(loadDailyPool).mock.calls.length).toBe(calls + 1));
+  await waitFor(() => expect(vi.mocked(fetchDaily).mock.calls.length).toBe(calls + 1));
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(screen.getByText(/^Not quite/).textContent).toContain("2 guesses left");
+});
+
+const input = () => screen.getByPlaceholderText<HTMLInputElement>("Name this anime…");
+function guess(text: string) {
+  fireEvent.change(input(), { target: { value: text } });
+  fireEvent.click(screen.getByText("Submit"));
+}
+
+test("a correct guess reveals the title, then Continue moves on", async () => {
+  vi.mocked(sendGuess).mockResolvedValue({ status: "correct", view: view([1]) });
+  renderGame();
+  await screen.findByText("Skip +22s");
+  guess("anime 0");
+  await screen.findByText("+100 points");
+  expect(document.querySelector("#revealed-anime-title")?.textContent).toBe("Anime 0");
+  fireEvent.click(screen.getByText("Continue"));
+  expect(document.querySelector("#anime-video")?.getAttribute("src")).toBe("https://clips.test/1.webm");
+  screen.getByText(/Anime 2 of 10/);
+});
+
+test("Skip sends a turn without a guess", async () => {
+  vi.mocked(sendGuess).mockResolvedValue({ status: "miss", view: view([], 2) });
+  renderGame();
+  fireEvent.click(await screen.findByText("Skip +22s"));
+  await screen.findByText("Skipped — hint unlocked");
+  expect(vi.mocked(sendGuess).mock.lastCall?.[0].guess).toBeNull();
+  screen.getByText("First hint");
+});
+
+test("a failed guess shows a message and can be sent again", async () => {
+  vi.mocked(sendGuess).mockRejectedValueOnce(new Error("offline"));
+  renderGame();
+  await screen.findByText("Skip +22s");
+  guess("anime 0");
+  await screen.findByText("Couldn't send your guess — try again");
+  expect(input().value).toBe("anime 0");
+  vi.mocked(sendGuess).mockResolvedValue({ status: "correct", view: view([1]) });
+  fireEvent.click(screen.getByText("Submit"));
+  await screen.findByText("+100 points");
+});
+
+test("Submit and Skip are disabled while a guess is sending", async () => {
+  let finish = (_: GuessResult) => {};
+  vi.mocked(sendGuess).mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  renderGame();
+  await screen.findByText("Skip +22s");
+  guess("wrong");
+  const button = (name: string) => screen.getByText<HTMLButtonElement>(name);
+  await waitFor(() => expect(button("Submit").disabled).toBe(true));
+  expect(button("Skip +22s").disabled).toBe(true);
+  expect(input().readOnly).toBe(true);
+  fireEvent.keyDown(input(), { code: "Enter" });
+  await waitFor(() => expect(sendGuess).toHaveBeenCalledTimes(1));
+  finish({ status: "miss", view: view([], 2) });
+  await screen.findByText("Not quite — 2 guesses left");
+  expect(button("Submit").disabled).toBe(false);
+});
+
+test("a Daily too old to finish reloads into today's", async () => {
+  await renderDailyOn(BEFORE_MIDNIGHT, [1]);
+  vi.setSystemTime(new Date(2026, 11, 25, 9, 0));
+  vi.mocked(sendGuess).mockRejectedValue(new ApiError(400));
+  guess("wrong");
+  await waitFor(() => expect(reloadPage).toHaveBeenCalled());
+});
+
+test("the results list all ten anime and the streak", async () => {
+  vi.mocked(fetchDaily).mockResolvedValue(view(Array(10).fill(1)));
+  renderGame();
+  await screen.findByText("Share result");
+  for (let i = 0; i < 10; i++) screen.getByText(`Anime ${i}`);
+  expect(screen.getByText("Day streak").previousSibling?.textContent).toBe("4");
 });
 
 const BEFORE_MIDNIGHT = new Date(2026, 11, 22, 22, 0);
 const NEXT_MORNING = new Date(2026, 11, 23, 9, 0);
 
 // Only the clock is faked, so timers and promises still run for real.
-async function renderDailyOn(date: Date, attempts: number[]) {
+async function renderDailyOn(date: Date, attempts: Attempt[]) {
   vi.useFakeTimers({ toFake: ["Date"], now: date });
-  vi.mocked(loadDailyPool).mockResolvedValue(pool);
-  localStorage.setItem(
-    `daily-${getDailyNumber(date)}`,
-    JSON.stringify({ attempts, remainingGuesses: 3 })
-  );
+  vi.mocked(fetchDaily).mockResolvedValue(view(attempts));
   renderGame();
-  await waitFor(() => expect(document.querySelector("#anime-video")?.getAttribute("src")).toBeTruthy());
+  await waitFor(() => expect(document.querySelector("#score")?.textContent).toBe(String(attempts.length * 100)));
 }
 
 test("results left open overnight reload into the new Daily", async () => {
@@ -131,12 +219,21 @@ test("results left open overnight reload into the new Daily", async () => {
   await waitFor(() => expect(reloadPage).toHaveBeenCalled(), { timeout: 2500 });
 });
 
-test("a Daily in progress at midnight is not interrupted", async () => {
+test("a page left open past midnight keeps playing its Daily", async () => {
   await renderDailyOn(BEFORE_MIDNIGHT, [1]);
   vi.setSystemTime(NEXT_MORNING);
   fireEvent.focus(window);
   await new Promise((resolve) => setTimeout(resolve, 1200));
   expect(reloadPage).not.toHaveBeenCalled();
+  vi.mocked(sendGuess).mockResolvedValue({ status: "miss", view: view([1], 2) });
+  guess("wrong");
+  await screen.findByText("Not quite — 2 guesses left");
+  expect(vi.mocked(sendGuess).mock.lastCall?.[0]).toEqual({
+    dailyNumber: 45,
+    round: 1,
+    remainingGuesses: 3,
+    guess: "wrong",
+  });
 });
 
 test("choosing Daily on a new day reloads into it", async () => {

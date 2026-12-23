@@ -1,6 +1,7 @@
 import type { DailyStats, DailyView, GuessInput, GuessResult } from "../game/dailyView";
 
 const TIMEOUT_MS = 15_000;
+const LOAD_ATTEMPTS = 3;
 
 // The server answered, but refused. Anything else thrown here means it
 // couldn't be reached.
@@ -24,8 +25,19 @@ async function request<T>(path: string, token: string | null, body?: unknown): P
   return response.json();
 }
 
-export function fetchDaily(dailyNumber: number, token: string | null): Promise<DailyView> {
-  return request(`/api/daily?number=${dailyNumber}`, token);
+// Tries again after a short outage, waiting longer (and slightly randomly)
+// each time, so a network blip doesn't break the Daily.
+export async function fetchDaily(dailyNumber: number, token: string | null): Promise<DailyView> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await request<DailyView>(`/api/daily?number=${dailyNumber}`, token);
+    } catch (error) {
+      const refused = error instanceof ApiError && error.status < 500;
+      if (refused || attempt >= LOAD_ATTEMPTS) throw error;
+      const backoff = 500 * 2 ** (attempt - 1);
+      await new Promise((resolve) => setTimeout(resolve, backoff + Math.random() * backoff));
+    }
+  }
 }
 
 export function sendGuess(input: GuessInput, token: string): Promise<GuessResult> {

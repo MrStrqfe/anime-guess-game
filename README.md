@@ -222,4 +222,4 @@ This project is licensed under the MIT License.
 ---
 
 **Live Demo:**  
-[Play Anime Guess Game](https://mrstrqfe.github.io/anime-guess-game/)
+[Play Anime Guess Game](https://mrstrqfe-anime-game.vercel.app/)

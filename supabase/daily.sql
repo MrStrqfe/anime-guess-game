@@ -30,10 +30,10 @@ alter table public.profiles
 
 -- Records one finished daily. Repeats for the same puzzle are ignored, so a
 -- player can't farm stats by replaying. Returns {"current": n, "longest": n}.
--- Daily #1 is 2026-11-08 (keep in sync with LAUNCH_DATE in src/lib/daily.js).
+-- Daily #1 is 2026-11-08 (keep in sync with LAUNCH_DATE in src/game/daily.ts).
 -- Players' local dates can be a day either side of UTC, so ±1 is accepted.
 -- Points are worked out here from the attempts (the client never sends
--- them); keep 100 / 60 / 30 in sync with STAGE_POINTS in src/lib/daily.js.
+-- them); keep 100 / 60 / 30 in sync with STAGE_POINTS in src/game/daily.ts.
 create function public.record_daily(p_puzzle int, p_attempts int[])
 returns json language plpgsql security definer set search_path = public as $$
 declare

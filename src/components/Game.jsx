@@ -1,16 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useGameState, MAX_GUESSES } from "../hooks/useGameState";
+import { useGameState } from "../hooks/useGameState";
 import { useAuth } from "../context/AuthContext";
 import { recordGame, recordDaily } from "../api/stats";
 import {
-  getPuzzleNumber,
   getDailyAnime,
   searchPool,
+  MAX_GUESSES,
   STAGE_SECONDS,
   STAGE_POINTS,
   stageIndex,
   stageLimit,
-} from "../lib/daily";
+} from "../game/daily";
+import { currentPuzzleNumber } from "../lib/dayOverride";
 import { loadDailyPool } from "../lib/dailyPoolLoader";
 import {
   loadProgress,
@@ -59,7 +60,7 @@ export default function Game() {
 
   // Today's puzzle is fixed for the life of the page; the result sheet's
   // countdown reloads the page at midnight to pick up the next one.
-  const [puzzleNumber] = useState(() => getPuzzleNumber());
+  const [puzzleNumber] = useState(() => currentPuzzleNumber());
   // The daily pool is fetched as a separate cached file (dailyPoolLoader.js);
   // null until it arrives.
   const [pool, setPool] = useState(null);

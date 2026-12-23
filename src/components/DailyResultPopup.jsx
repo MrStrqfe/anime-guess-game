@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { msUntilNextPuzzle, pointsFor, MAX_DAILY_POINTS, STAGE_SECONDS, STAGE_POINTS } from "../lib/daily";
+import { msUntilNextPuzzle, pointsFor, MAX_DAILY_POINTS, STAGE_SECONDS, STAGE_POINTS } from "../game/daily";
 
 // Per-anime result squares: solved at stage 1 / 2 / 3, or missed.
 const SQUARES = { 1: "🟩", 2: "🟨", 3: "🟧", 0: "🟥" };

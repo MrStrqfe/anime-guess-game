@@ -1,4 +1,4 @@
-import { DAILY_STORAGE_PREFIX as PREFIX } from "./daily";
+import { DAILY_STORAGE_PREFIX as PREFIX } from "./dayOverride";
 
 // Browser-side daily state, kept in localStorage for every player (guests
 // and signed-in alike):

@@ -1,3 +1,5 @@
+import { getTitleVariants } from "../game/titles";
+
 // Ranks video qualities so the highest-resolution clip is preferred when several are available.
 const QUALITY_ORDER = { "1080p": 3, "720p": 2, "480p": 1, "360p": 0 };
 
@@ -8,32 +10,6 @@ function selectBestQualityVideo(videos) {
     const bestScore = QUALITY_ORDER[best.quality] || 0;
     return currentScore > bestScore ? current : best;
   }, videos[0]);
-}
-
-// Expands one title into the alternate ways a player might type it.
-// Also used by scripts/build-daily-pool.mjs to build daily-mode answers.
-export function getTitleVariants(title) {
-  const variants = [title];
-
-  // Accept the title without its subtitle, e.g. "Demon Slayer: ..." -> "Demon Slayer"
-  if (title.includes(":")) {
-    variants.push(title.split(":")[0].trim());
-  }
-  // Accept the title without punctuation, e.g. "Haikyuu!!" -> "Haikyuu"
-  if (title.includes("!")) {
-    variants.push(title.replace(/!/g, "").trim());
-  }
-
-  // Accept a common acronym for longer titles, e.g. "Attack on Titan" -> "AoT"
-  if (title.split(" ").length >= 3) {
-    const abbreviation = title
-      .split(" ")
-      .map((word) => word[0])
-      .join("");
-    variants.push(abbreviation);
-  }
-
-  return variants;
 }
 
 // Builds the list of guesses that should count as correct for an anime.

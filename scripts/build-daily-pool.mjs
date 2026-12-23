@@ -9,10 +9,10 @@
 //
 // The result is committed, not fetched at runtime, so every player gets the
 // same picks each day. Rebuilding it reshuffles future days (see
-// src/lib/daily.js), so only rebuild deliberately.
+// src/game/daily.ts), so only rebuild deliberately.
 
 import { writeFile } from "node:fs/promises";
-import { getTitleVariants } from "../src/api/animeThemes.js";
+import { getTitleVariants } from "../src/game/titles.ts";
 
 const POOL_SIZE = 500;
 const ANILIST_PAGE_SIZE = 50;

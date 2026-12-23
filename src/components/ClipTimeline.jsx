@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { STAGE_SECONDS } from "../lib/daily";
+import { STAGE_SECONDS } from "../game/daily";
 
 const TOTAL = STAGE_SECONDS[STAGE_SECONDS.length - 1];
 

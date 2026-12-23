@@ -1,21 +1,10 @@
 import { useReducer, useCallback } from "react";
 import { fallbackClips } from "../data/fallbackClips";
 import { fetchAnimeThemes } from "../api/animeThemes";
-import { DAILY_ROUNDS, STAGE_POINTS, pointsFor } from "../lib/daily";
+import { DAILY_ROUNDS, MAX_GUESSES, STAGE_POINTS, pointsFor } from "../game/daily";
+import { isCorrectGuess } from "../game/titles";
 
-export const MAX_GUESSES = 3;
 export const TOTAL_QUESTIONS = 10;
-
-// Lowercases and strips punctuation so near-miss guesses still count:
-// "haikyuu" matches "Haikyuu!!", "steins gate" matches "Steins;Gate",
-// "kaiju no 8" matches "Kaiju No. 8". Letters and digits are kept, every
-// other run of characters collapses to a single space.
-function normalizeTitle(text) {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
 
 // Picks a clip that hasn't been played yet this game: random in practice,
 // in listed order in daily mode (the daily's three anime have a fixed order).
@@ -314,12 +303,7 @@ export function useGameState() {
   // reveals the answer).
   const submitGuess = useCallback(
     (guess) => {
-      const normalizedGuess = normalizeTitle(guess);
-      const isCorrect = state.currentAcceptedAnswers.some(
-        (answer) => normalizeTitle(answer) === normalizedGuess
-      );
-
-      if (isCorrect) {
+      if (isCorrectGuess(guess, state.currentAcceptedAnswers)) {
         dispatch({ type: "SUBMIT_CORRECT" });
         return;
       }

@@ -13,6 +13,7 @@ vi.mock("../api/daily", async (original) => ({
   ...(await original<typeof import("../api/daily")>()),
   fetchDaily: vi.fn(),
   sendGuess: vi.fn(),
+  fetchDistributions: () => new Promise(() => {}), // see DailyResultPopup.test
 }));
 vi.mock("../api/animeThemes");
 vi.mock("../lib/reloadPage");

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import {
   MAX_DAILY_POINTS,
   msUntilNextDaily,
@@ -7,6 +7,9 @@ import {
   type Attempt,
 } from "../game/daily";
 import type { DailyView } from "../game/dailyView";
+import type { Distribution } from "../game/distribution";
+import { useDistributions } from "../hooks/useDistributions";
+import DistributionChart from "./DistributionChart";
 
 // Per-anime result squares: solved at stage 1 / 2 / 3, or missed.
 const SQUARES: Record<Attempt, string> = { 1: "🟩", 2: "🟨", 3: "🟧", 0: "🟥" };
@@ -34,6 +37,13 @@ export function buildShareText({ dailyNumber, points, attempts }: DailyView): st
     .join("")}\n${url}`;
 }
 
+type Tab = "list" | "today" | "week";
+const TABS: { id: Tab; label: string }[] = [
+  { id: "list", label: "My anime" },
+  { id: "today", label: "Today" },
+  { id: "week", label: "This Week" },
+];
+
 interface DailyResultPopupProps {
   visible: boolean;
   view: DailyView | null;
@@ -44,10 +54,14 @@ interface DailyResultPopupProps {
 // was solved at, streak, share button, and a countdown to tomorrow's Daily.
 // Shown again on revisits until midnight, when useDaily reloads the page so the
 // new Daily starts. The list scrolls by itself on small screens, so the streak
-// and Share button stay in view.
+// and Share button stay in view. The other tabs compare the player's points
+// with everyone else's; if that can't load, the rest still works.
 export default function DailyResultPopup({ visible, view, onPractice }: DailyResultPopupProps) {
   const [countdown, setCountdown] = useState(() => msUntilNextDaily());
   const [shareNote, setShareNote] = useState("");
+  const [tab, setTab] = useState<Tab>("list");
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
+  const comparison = useDistributions(view?.dailyNumber ?? null, visible);
 
   useEffect(() => {
     if (!visible) return;
@@ -59,6 +73,23 @@ export default function DailyResultPopup({ visible, view, onPractice }: DailyRes
 
   if (!view) return null;
   const { dailyNumber, points, titles, attempts, streak } = view;
+
+  function chooseTab(next: Tab) {
+    setTab(next);
+    if (next !== "list" && next !== tab) comparison.reload(); // more people may have finished
+  }
+
+  function handleTabKey(event: KeyboardEvent) {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const index = TABS.findIndex(({ id }) => id === tab);
+    const next = TABS[(index + step + TABS.length) % TABS.length].id;
+    chooseTab(next);
+    tabRefs.current[next]?.focus();
+  }
+
+  const beat = comparison.data?.today.beat ?? null;
 
   async function handleShare(finished: DailyView) {
     const text = buildShareText(finished);
@@ -86,26 +117,83 @@ export default function DailyResultPopup({ visible, view, onPractice }: DailyRes
           {points}
           <span className="text-dim text-[28px] font-medium">/{MAX_DAILY_POINTS}</span>
         </div>
-        <p className="mt-1.5 mb-0 text-[13px] text-dim tracking-[-0.01em]">points</p>
+        <p className="mt-1.5 mb-0 text-[13px] text-dim tracking-[-0.01em]">
+          {beat === null ? "points" : `You beat ${beat}% of players today`}
+        </p>
 
-        <ul className="mt-4 mb-0 p-0 list-none text-left max-h-[44dvh] overflow-y-auto" tabIndex={0} aria-label="Today's anime">
-          {titles.map((title, i) => (
-            <li
-              key={i}
-              className="flex items-center gap-3 px-1.5 py-[7px] border-b border-[rgba(255,255,255,0.06)]"
+        <div
+          role="tablist"
+          aria-label="Results"
+          className="mt-4 mb-3 inline-flex bg-fill border border-line-soft rounded-[980px] p-0.5"
+          onKeyDown={handleTabKey}
+        >
+          {TABS.map(({ id, label }) => (
+            <button
+              key={id}
+              ref={(button) => {
+                tabRefs.current[id] = button;
+              }}
+              role="tab"
+              id={`results-tab-${id}`}
+              aria-controls="results-panel"
+              aria-selected={tab === id}
+              tabIndex={tab === id ? 0 : -1}
+              className={`px-3.5 py-1 rounded-[980px] border-none font-body text-[13px] tracking-[-0.01em] cursor-pointer transition-[background-color,color] duration-[250ms] ${
+                tab === id ? "bg-fill-selected text-light font-medium" : "bg-transparent text-dim"
+              }`}
+              onClick={() => chooseTab(id)}
             >
-              <span className="text-[16px] leading-none" aria-hidden="true">
-                {SQUARES[attempts[i]]}
-              </span>
-              <span className="flex-1 min-w-0 text-[14px] leading-snug text-body-soft tracking-[-0.01em] break-words">
-                {title}
-              </span>
-              <span className="text-[12px] text-tert shrink-0 [font-variant-numeric:tabular-nums]">
-                {attemptLabel(attempts[i])}
-              </span>
-            </li>
+              {label}
+            </button>
           ))}
-        </ul>
+        </div>
+
+        {/* The list always keeps its place, so switching tabs never changes
+            the sheet's height. Charts are drawn over it. Its own height is what
+            the rest of the sheet (420px) leaves free, so Share stays visible. */}
+        <div
+          id="results-panel"
+          role="tabpanel"
+          aria-labelledby={`results-tab-${tab}`}
+          className="relative"
+        >
+          <ul
+            className={`m-0 p-0 list-none text-left max-h-[clamp(140px,90dvh-420px,38dvh)] overflow-y-auto ${
+              tab === "list" ? "" : "invisible"
+            }`}
+            inert={tab !== "list"}
+            tabIndex={0}
+            aria-label="Today's anime"
+          >
+            {titles.map((title, i) => (
+              <li
+                key={i}
+                className="flex items-center gap-3 px-1.5 py-[7px] border-b border-[rgba(255,255,255,0.06)]"
+              >
+                <span className="text-[16px] leading-none" aria-hidden="true">
+                  {SQUARES[attempts[i]]}
+                </span>
+                <span className="flex-1 min-w-0 text-[14px] leading-snug text-body-soft tracking-[-0.01em] break-words">
+                  {title}
+                </span>
+                <span className="text-[12px] text-tert shrink-0 [font-variant-numeric:tabular-nums]">
+                  {attemptLabel(attempts[i])}
+                </span>
+              </li>
+            ))}
+          </ul>
+          {tab !== "list" && (
+            <div className="absolute inset-0 flex flex-col">
+              <ComparisonPanel
+                key={tab}
+                tab={tab}
+                distribution={comparison.data?.[tab] ?? null}
+                failed={comparison.failed}
+                onRetry={comparison.reload}
+              />
+            </div>
+          )}
+        </div>
 
         <div className="mt-5 flex justify-center gap-8 [font-variant-numeric:tabular-nums]">
           <div>
@@ -137,5 +225,56 @@ export default function DailyResultPopup({ visible, view, onPractice }: DailyRes
         </div>
       </div>
     </div>
+  );
+}
+
+interface ComparisonPanelProps {
+  tab: "today" | "week";
+  distribution: Distribution | null; // null while loading
+  failed: boolean;
+  onRetry(): void;
+}
+
+function ComparisonPanel({ tab, distribution, failed, onRetry }: ComparisonPanelProps) {
+  if (!distribution) {
+    return (
+      <div className="m-auto text-[14px] text-dim tracking-[-0.01em]" role="status">
+        {failed ? "Couldn't load the comparison." : "Loading…"}
+        {failed && (
+          <button
+            type="button"
+            className="block mx-auto mt-2 bg-transparent border-none p-0 text-link text-[14px] font-body cursor-pointer"
+            onClick={onRetry}
+          >
+            Try again
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  const { players, score, beat } = distribution;
+  const summary =
+    players === 1
+      ? "You're the first to finish. Check back later!"
+      : beat === null
+        ? `${players} players so far`
+        : `You beat ${beat}% of ${players} players`;
+
+  return (
+    <>
+      <DistributionChart
+        distribution={distribution}
+        label={tab === "today" ? "Everyone's points today" : "Everyone's points this week"}
+      />
+      <div className="mt-2 text-[13px] leading-snug text-body-soft tracking-[-0.01em]">
+        {tab === "week" && (
+          <p className="m-0 font-medium text-light">
+            {`${score.toLocaleString("en-US")} points this week`}
+          </p>
+        )}
+        <p className="m-0">{summary}</p>
+      </div>
+    </>
   );
 }

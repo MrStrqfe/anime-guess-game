@@ -28,3 +28,12 @@ export interface GuessResult {
   status: "correct" | "miss" | "revealed" | "stale";
   view: DailyView;
 }
+
+// An Account's results over every Finished Daily.
+export interface DailyStats {
+  played: number;
+  best: number; // points
+  average: number; // points, rounded
+  perfect: number; // Dailies with full marks
+  streak: { current: number; longest: number };
+}

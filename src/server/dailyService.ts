@@ -1,15 +1,16 @@
 import "server-only";
-import { and, eq, isNotNull, lte } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lte } from "drizzle-orm";
 import {
   DAILY_ROUNDS,
   getDailyAnime,
   getDailyNumber,
+  MAX_DAILY_POINTS,
   MAX_GUESSES,
   pointsFor,
   type Attempt,
   type PoolAnime,
 } from "../game/daily";
-import type { DailyView, GuessInput, GuessResult } from "../game/dailyView";
+import type { DailyStats, DailyView, GuessInput, GuessResult } from "../game/dailyView";
 import { getStreak } from "../game/streak";
 import { isCorrectGuess } from "../game/titles";
 import poolJson from "./dailyPool.json";
@@ -34,6 +35,20 @@ export function isOpenDaily(dailyNumber: number, now: Date): boolean {
   return dailyNumber >= 1 && Math.abs(dailyNumber - getDailyNumber(utcDate)) <= 1;
 }
 
+// Every Finished Daily up to and including `upTo`.
+function finishedGames(db: Db, playerId: string, upTo: number) {
+  return db
+    .select({ dailyNumber: dailyGames.dailyNumber, points: dailyGames.points })
+    .from(dailyGames)
+    .where(
+      and(
+        eq(dailyGames.playerId, playerId),
+        isNotNull(dailyGames.finishedAt),
+        lte(dailyGames.dailyNumber, upTo)
+      )
+    );
+}
+
 async function buildView(
   db: Db,
   playerId: string | null,
@@ -42,18 +57,7 @@ async function buildView(
 ): Promise<DailyView> {
   const anime = getDailyAnime(pool, dailyNumber);
   const current = anime[attempts.length]; // undefined once finished
-  const finishedGames = playerId
-    ? await db
-        .select({ dailyNumber: dailyGames.dailyNumber })
-        .from(dailyGames)
-        .where(
-          and(
-            eq(dailyGames.playerId, playerId),
-            isNotNull(dailyGames.finishedAt),
-            lte(dailyGames.dailyNumber, dailyNumber)
-          )
-        )
-    : [];
+  const finished = playerId ? await finishedGames(db, playerId, dailyNumber) : [];
 
   return {
     dailyNumber,
@@ -69,7 +73,7 @@ async function buildView(
         }
       : null,
     streak: getStreak(
-      finishedGames.map((game) => game.dailyNumber),
+      finished.map((game) => game.dailyNumber),
       dailyNumber
     ),
   };
@@ -130,4 +134,50 @@ export async function submitGuess(
       view: await buildView(tx, playerId, dailyNumber, next),
     };
   });
+}
+
+// Moves a Guest's games to the Account they just signed in to. A new Account
+// gets everything. One with its own history only gets a Daily that is still
+// open, and only if it hasn't started that one, so nobody plays a day twice.
+export async function claimGuestGames(
+  db: Db,
+  guestId: string,
+  accountId: string,
+  now: Date
+): Promise<void> {
+  await db.transaction(async (tx) => {
+    const numbersOf = async (playerId: string) => {
+      const games = await tx
+        .select({ dailyNumber: dailyGames.dailyNumber })
+        .from(dailyGames)
+        .where(eq(dailyGames.playerId, playerId));
+      return games.map((game) => game.dailyNumber);
+    };
+    const accountGames = await numbersOf(accountId);
+    const guestGames = await numbersOf(guestId);
+    const moving = accountGames.length
+      ? guestGames.filter((n) => isOpenDaily(n, now) && !accountGames.includes(n))
+      : guestGames;
+    if (moving.length === 0) return;
+    await tx
+      .update(dailyGames)
+      .set({ playerId: accountId })
+      .where(and(eq(dailyGames.playerId, guestId), inArray(dailyGames.dailyNumber, moving)));
+  });
+}
+
+export async function getStats(db: Db, playerId: string, dailyNumber: number): Promise<DailyStats> {
+  const games = await finishedGames(db, playerId, dailyNumber);
+  const points = games.map((game) => game.points);
+  const total = points.reduce((sum, value) => sum + value, 0);
+  return {
+    played: games.length,
+    best: Math.max(0, ...points),
+    average: games.length ? Math.round(total / games.length) : 0,
+    perfect: points.filter((value) => value === MAX_DAILY_POINTS).length,
+    streak: getStreak(
+      games.map((game) => game.dailyNumber),
+      dailyNumber
+    ),
+  };
 }

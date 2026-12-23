@@ -16,3 +16,11 @@ export function writeItem(key: string, value: string): void {
     // Storage unavailable: carry on without saving.
   }
 }
+
+export function removeItem(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    // Storage unavailable: there was nothing saved anyway.
+  }
+}

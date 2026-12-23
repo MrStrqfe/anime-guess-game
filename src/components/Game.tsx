@@ -125,8 +125,8 @@ export default function Game() {
     }
   }, [state.incorrectToastTrigger]);
 
-  // Daily: when a wrong guess or Skip unlocks the next stage, replay the clip
-  // from the start so the player hears the longer cut straight away. (Only
+  // Daily: when a wrong guess or Skip unlocks the next stage, carry on from
+  // where the new part starts. Restart still plays everything unlocked. (Only
   // within the same clip, so resuming a saved stage doesn't autoplay.)
   const lastStageRef = useRef({ url: "", remaining: MAX_GUESSES });
   useEffect(() => {
@@ -136,8 +136,8 @@ export default function Game() {
     if (last.url !== state.currentClipUrl || state.remainingGuesses >= last.remaining) return;
     const video = videoRef.current;
     if (!video) return;
-    video.currentTime = 0;
-    playClip(video);
+    playClip(video); // first, because it may load the clip again from 0
+    video.currentTime = stageLimit(last.remaining);
   }, [isDaily, state.currentClipUrl, state.remainingGuesses, state.revealed]);
 
   // Round verdict choreography. A correct answer earns a soft blue pulse on

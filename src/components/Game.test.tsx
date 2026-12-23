@@ -157,6 +157,29 @@ test("Skip sends a turn without a guess", async () => {
   screen.getByText("First hint");
 });
 
+// The clip plays 8s, then 30s, then 60s.
+test.each([
+  ["a Skip", () => fireEvent.click(document.querySelector("#skip-btn")!)],
+  ["a wrong guess", () => guess("wrong")],
+])("after %s the clip carries on from where the new part starts", async (_name, act) => {
+  const seeks: number[] = [];
+  vi.spyOn(HTMLMediaElement.prototype, "currentTime", "set").mockImplementation((time) => {
+    seeks.push(time);
+  });
+  vi.mocked(sendGuess)
+    .mockResolvedValueOnce({ status: "miss", view: view([], 2) })
+    .mockResolvedValueOnce({ status: "miss", view: view([], 1) });
+  renderGame();
+  await screen.findByText("Skip +22s");
+  act();
+  await screen.findByText("Skip +30s");
+  expect(seeks).toEqual([8]);
+  act();
+  await screen.findByText("Give up");
+  expect(seeks).toEqual([8, 30]);
+  expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2);
+});
+
 test("a failed guess shows a message and can be sent again", async () => {
   vi.mocked(sendGuess).mockRejectedValueOnce(new Error("offline"));
   renderGame();

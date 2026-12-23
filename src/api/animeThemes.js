@@ -38,6 +38,10 @@ function getAllAnimeNames(primaryName, slug, synonyms = []) {
 // Fetches opening themes from AnimeThemes.moe and builds the
 // { videoUrl: { answers, quality, year } } map used to drive the online clip
 // source. Pass `year` to only fetch anime that aired that year (year mode).
+/**
+ * @param {{ year?: number | null }} [options]
+ * @returns {Promise<import("../game/reducer").ClipMap>}
+ */
 export async function fetchAnimeThemes({ year = null } = {}) {
   const params = new URLSearchParams({
     include: "animesynonyms,animethemes.animethemeentries.videos",

@@ -1,11 +1,20 @@
+import type { GameState } from "../game/reducer";
+
+type GameMode = GameState["mode"];
+
 // Daily | Practice segmented control under the header. Same pill styling as
 // the Featured/Library control in ActionButtons.
 const segmentBase =
   "px-4 py-1.5 rounded-[980px] border-none font-body text-[14px] tracking-[-0.01em] " +
   "cursor-pointer transition-[background-color,color] duration-[250ms]";
 
-export default function ModeSwitch({ mode, onChange }) {
-  const modes = [
+interface ModeSwitchProps {
+  mode: GameMode;
+  onChange(mode: GameMode): void;
+}
+
+export default function ModeSwitch({ mode, onChange }: ModeSwitchProps) {
+  const modes: { id: GameMode; label: string }[] = [
     { id: "daily", label: "Daily" },
     { id: "practice", label: "Practice" },
   ];

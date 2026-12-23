@@ -1,10 +1,37 @@
+import type { ClipMap } from "../game/reducer";
 import { getTitleVariants } from "../game/titles";
 
+interface VideoOption {
+  url: string;
+  quality: string;
+}
+
+interface Synonym {
+  text: string;
+  type?: string;
+}
+
+// The parts of the AnimeThemes API response used here.
+interface AnimeResponse {
+  anime: {
+    name: string;
+    slug: string;
+    year: number | null;
+    animesynonyms?: Synonym[];
+    animethemes: {
+      type: string;
+      animethemeentries: {
+        videos: { link: string; quality?: string | null; overlap: string }[];
+      }[];
+    }[];
+  }[];
+}
+
 // Ranks video qualities so the highest-resolution clip is preferred when several are available.
-const QUALITY_ORDER = { "1080p": 3, "720p": 2, "480p": 1, "360p": 0 };
+const QUALITY_ORDER: Record<string, number> = { "1080p": 3, "720p": 2, "480p": 1, "360p": 0 };
 
 // Picks the highest-quality clip from a list of openings for the same anime.
-function selectBestQualityVideo(videos) {
+function selectBestQualityVideo(videos: VideoOption[]): VideoOption {
   return videos.reduce((best, current) => {
     const currentScore = QUALITY_ORDER[current.quality] || 0;
     const bestScore = QUALITY_ORDER[best.quality] || 0;
@@ -17,7 +44,7 @@ function selectBestQualityVideo(videos) {
 // (e.g. "Shingeki no Kyojin"); synonyms add the official English title
 // (e.g. "Attack on Titan") and other alternates, so a guess in either
 // language counts. Native-script titles are skipped since nobody types kanji.
-function getAllAnimeNames(primaryName, slug, synonyms = []) {
+function getAllAnimeNames(primaryName: string, slug: string, synonyms: Synonym[] = []): string[] {
   const titles = [
     primaryName,
     ...synonyms
@@ -38,11 +65,9 @@ function getAllAnimeNames(primaryName, slug, synonyms = []) {
 // Fetches opening themes from AnimeThemes.moe and builds the
 // { videoUrl: { answers, quality, year } } map used to drive the online clip
 // source. Pass `year` to only fetch anime that aired that year (year mode).
-/**
- * @param {{ year?: number | null }} [options]
- * @returns {Promise<import("../game/reducer").ClipMap>}
- */
-export async function fetchAnimeThemes({ year = null } = {}) {
+export async function fetchAnimeThemes({
+  year = null,
+}: { year?: number | null } = {}): Promise<ClipMap> {
   const params = new URLSearchParams({
     include: "animesynonyms,animethemes.animethemeentries.videos",
     "filter[has]": "animethemes",
@@ -59,8 +84,8 @@ export async function fetchAnimeThemes({ year = null } = {}) {
     throw new Error(`API request failed with status ${response.status}`);
   }
 
-  const { anime } = await response.json();
-  const videoClips = {};
+  const { anime }: AnimeResponse = await response.json();
+  const videoClips: ClipMap = {};
 
   anime.forEach(({ name, slug, year: animeYear, animethemes, animesynonyms }) => {
     const opVideos = animethemes

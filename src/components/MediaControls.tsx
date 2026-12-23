@@ -2,15 +2,26 @@ import Icon, { PATHS } from "./icons";
 
 // Picks the speaker icon that matches the current audio state:
 // muted/silent, quiet (below half), or loud.
-function volumeIconPath(muted, volume) {
+function volumeIconPath(muted: boolean, volume: number): string {
   if (muted || volume === 0) return PATHS.volumeMute;
   if (volume < 0.5) return PATHS.volumeLow;
   return PATHS.volumeHigh;
 }
 
+interface MediaControlsProps {
+  visible: boolean;
+  paused: boolean;
+  muted: boolean;
+  volume: number;
+  onPlayPause(): void;
+  onRestart(): void;
+  onToggleMute(): void;
+  onVolumeChange(volume: number): void;
+}
+
 // Frosted playback pill overlaid at the bottom of the video: play/pause,
 // restart, mute, and a volume slider. Stateless — it renders the props and
-// reports clicks back to App, which owns the actual <video> element.
+// reports clicks back to Game, which owns the actual <video> element.
 // `visible` fades the pill in when the video is hovered or paused.
 export default function MediaControls({
   visible,
@@ -21,7 +32,7 @@ export default function MediaControls({
   onRestart,
   onToggleMute,
   onVolumeChange,
-}) {
+}: MediaControlsProps) {
   return (
     <div
       className="media-pill"

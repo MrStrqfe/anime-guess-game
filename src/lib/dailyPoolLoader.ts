@@ -1,3 +1,5 @@
+import type { PoolAnime } from "../game/daily";
+
 // Browser-only loader for the daily pool.
 //
 // The pool is a static file in public/, not part of the JS bundle, so it
@@ -7,12 +9,12 @@ const POOL_URL = "/data/dailyPool.json";
 
 const MAX_ATTEMPTS = 3;
 
-let poolPromise = null;
+let poolPromise: Promise<PoolAnime[]> | null = null;
 
 // Fetches the pool once per page (every caller shares the same promise), and
 // retries transient failures with exponential backoff plus jitter so a
 // network blip doesn't break the daily.
-export function loadDailyPool() {
+export function loadDailyPool(): Promise<PoolAnime[]> {
   if (!poolPromise) {
     poolPromise = fetchWithRetry().catch((error) => {
       poolPromise = null; // let a later call try again
@@ -22,7 +24,7 @@ export function loadDailyPool() {
   return poolPromise;
 }
 
-async function fetchWithRetry() {
+async function fetchWithRetry(): Promise<PoolAnime[]> {
   for (let attempt = 1; ; attempt++) {
     try {
       const response = await fetch(POOL_URL);

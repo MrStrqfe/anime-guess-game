@@ -1,12 +1,22 @@
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
+import type { Provider } from "@supabase/supabase-js";
 import { useAuth } from "../context/AuthContext";
 import Icon, { PATHS } from "./icons";
 
+function errorMessage(error: unknown, fallback: string): string {
+  return (error instanceof Error && error.message) || fallback;
+}
+
+interface AuthPopupProps {
+  visible: boolean;
+  onClose(): void;
+}
+
 // Sign In / Sign Up sheet. One form handles both modes (toggled by the link
 // at the bottom), plus Google/Discord OAuth buttons.
-export default function AuthPopup({ visible, onClose }) {
+export default function AuthPopup({ visible, onClose }: AuthPopupProps) {
   const { signIn, signUp, signInWithProvider } = useAuth();
-  const [mode, setMode] = useState("signin"); // 'signin' | 'signup'
+  const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -17,7 +27,7 @@ export default function AuthPopup({ visible, onClose }) {
   // Submits the email/password form for whichever mode is active. On success
   // the form is cleared and the popup closes; on failure the Supabase error
   // is shown inline. `busy` disables the button to prevent double submits.
-  async function handleSubmit(e) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
     setError("");
@@ -29,7 +39,7 @@ export default function AuthPopup({ visible, onClose }) {
       setPassword("");
       onClose();
     } catch (err) {
-      setError(err.message || "Something went wrong. Please try again.");
+      setError(errorMessage(err, "Something went wrong. Please try again."));
     } finally {
       setBusy(false);
     }
@@ -37,13 +47,13 @@ export default function AuthPopup({ visible, onClose }) {
 
   // Kicks off an OAuth sign-in; if it works the browser navigates away to
   // the provider, so we only need to handle the error case here.
-  async function handleProvider(provider) {
+  async function handleProvider(provider: Provider) {
     setError("");
     try {
       await signInWithProvider(provider);
       // The browser redirects away; nothing else to do here.
     } catch (err) {
-      setError(err.message || "Could not start sign-in. Please try again.");
+      setError(errorMessage(err, "Could not start sign-in. Please try again."));
     }
   }
 

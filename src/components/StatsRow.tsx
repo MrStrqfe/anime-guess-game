@@ -1,7 +1,16 @@
+interface StatsRowProps {
+  score: number;
+  remainingGuesses: number;
+  maxGuesses: number;
+  round: number;
+  totalRounds: number;
+  label?: string;
+}
+
 // Guesses-remaining dots (Apple Watch style: available dots are bright,
 // spent ones dim and shrink) plus a quiet "Round N of 10 · Score N" line.
 // `label` prefixes that line in daily mode ("Daily #12").
-export default function StatsRow({ score, remainingGuesses, maxGuesses, round, totalRounds, label }) {
+export default function StatsRow({ score, remainingGuesses, maxGuesses, round, totalRounds, label }: StatsRowProps) {
   return (
     <div className="flex items-center gap-3.5 max-phone:justify-center">
       <div className="flex items-center gap-1.5" aria-label="Guesses remaining" title="Guesses remaining">

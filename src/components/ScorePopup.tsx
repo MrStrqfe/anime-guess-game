@@ -1,6 +1,15 @@
+interface ScorePopupProps {
+  visible: boolean;
+  score: number;
+  totalQuestions: number;
+  onPlayAgain(): void;
+  signedIn: boolean;
+  onOpenAuth: (() => void) | null;
+}
+
 // Game-over sheet with the final score and accuracy. Signed-in players see a
 // "saved" note; guests get a sign-in prompt (when auth is configured).
-export default function ScorePopup({ visible, score, totalQuestions, onPlayAgain, signedIn, onOpenAuth }) {
+export default function ScorePopup({ visible, score, totalQuestions, onPlayAgain, signedIn, onOpenAuth }: ScorePopupProps) {
   const accuracy = Math.round((score / totalQuestions) * 100);
 
   return (

@@ -1,10 +1,18 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { STAGE_SECONDS } from "../game/daily";
 
 const TOTAL = STAGE_SECONDS[STAGE_SECONDS.length - 1];
 
-function formatStage(seconds) {
+function formatStage(seconds: number): string {
   return seconds >= 60 ? `${seconds / 60}:00` : `${seconds}s`;
+}
+
+interface ClipTimelineProps {
+  videoRef: RefObject<HTMLVideoElement | null>;
+  limit: number;
+  skipLabel: string;
+  onSkip(): void;
+  disabled: boolean;
 }
 
 // Daily mode: how much of the opening is unlocked. A thin bar spans the full
@@ -14,8 +22,8 @@ function formatStage(seconds) {
 //
 // The blue fill follows `videoRef` directly (set on the DOM node every frame
 // while playing), so playback doesn't re-render the app.
-export default function ClipTimeline({ videoRef, limit, skipLabel, onSkip, disabled }) {
-  const fillRef = useRef(null);
+export default function ClipTimeline({ videoRef, limit, skipLabel, onSkip, disabled }: ClipTimelineProps) {
+  const fillRef = useRef<HTMLDivElement>(null);
   const limitRef = useRef(limit);
   limitRef.current = limit;
 

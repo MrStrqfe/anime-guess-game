@@ -1,25 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useDaily } from "../hooks/useDaily";
 import { useGameState } from "../hooks/useGameState";
+import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
+import { useVideoPlayback } from "../hooks/useVideoPlayback";
 import { useAuth } from "../context/AuthContext";
-import { recordGame, recordDaily } from "../api/stats";
-import {
-  getDailyAnime,
-  searchPool,
-  MAX_GUESSES,
-  STAGE_SECONDS,
-  STAGE_POINTS,
-  stageIndex,
-  stageLimit,
-} from "../game/daily";
-import { currentPuzzleNumber } from "../lib/dayOverride";
-import { loadDailyPool } from "../lib/dailyPoolLoader";
-import {
-  loadProgress,
-  saveProgress,
-  loadStreak,
-  recordFinished,
-  currentStreak,
-} from "../lib/dailyProgress";
+import { recordGame } from "../api/stats";
+import { MAX_GUESSES, STAGE_SECONDS, STAGE_POINTS, stageIndex, stageLimit } from "../game/daily";
+import type { GameState } from "../game/reducer";
+import { readItem, writeItem } from "../lib/storage";
 import ModeSwitch from "./ModeSwitch";
 import DailyResultPopup from "./DailyResultPopup";
 import ClipTimeline from "./ClipTimeline";
@@ -47,7 +35,7 @@ function prefersReducedMotion() {
 
 // Daily mode: the blur eases at each stage (keyed by guesses remaining).
 // Practice always uses the full blur.
-const DAILY_BLUR = {
+const DAILY_BLUR: Record<number, { px: number; scale: number }> = {
   3: { px: 10, scale: 1.12 },
   2: { px: 6, scale: 1.08 },
   1: { px: 3, scale: 1.04 },
@@ -58,182 +46,62 @@ export default function Game() {
   const { user, enabled: authEnabled } = useAuth();
   const isDaily = state.mode === "daily";
 
-  // Today's puzzle is fixed for the life of the page; the result sheet's
-  // countdown reloads the page at midnight to pick up the next one.
-  const [puzzleNumber] = useState(() => currentPuzzleNumber());
-  // The daily pool is fetched as a separate cached file (dailyPoolLoader.js);
-  // null until it arrives.
-  const [pool, setPool] = useState(null);
-  const dailyAnime = useMemo(
-    () => (pool ? getDailyAnime(pool, puzzleNumber) : []),
-    [pool, puzzleNumber]
-  );
-  const searchDailyPool = useCallback((query) => (pool ? searchPool(pool, query) : []), [pool]);
-  // The clip map the game reducer expects, in play order. The display title
-  // goes first so the result sheet reveals it; `hints` unlock stage by stage.
-  const dailyClips = useMemo(
-    () =>
-      Object.fromEntries(
-        dailyAnime.map((anime) => [
-          anime.videoUrl,
-          {
-            answers: [anime.title, ...anime.answers.filter((a) => a !== anime.title)],
-            hints: anime.hints,
-          },
-        ])
-      ),
-    [dailyAnime]
-  );
-  const [dailyStreak, setDailyStreak] = useState(() => {
-    const streak = loadStreak();
-    return { current: currentStreak(streak, puzzleNumber), longest: streak.longest };
-  });
-  const videoRef = useRef(null);
-  const guessInputRef = useRef(null);
-  const cardRef = useRef(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const guessInputRef = useRef<HTMLInputElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
   const [sourceLoading, setSourceLoading] = useState(false);
   // Toast for clip-source failures (year with no clips, network errors).
   // Same trigger-counter pattern as the guess-validation toast.
   const [sourceError, setSourceError] = useState({ trigger: 0, text: "" });
   const [authPopupOpen, setAuthPopupOpen] = useState(false);
   const [statsPopupOpen, setStatsPopupOpen] = useState(false);
-  const [paused, setPaused] = useState(true);
-  const [muted, setMuted] = useState(false);
-  const [volume, setVolume] = useState(1);
   // Media pill shows while the pointer is over the video or playback is paused.
   const [controlsHover, setControlsHover] = useState(false);
   // The round-result sheet lags the reducer slightly on correct answers so
   // the card can pulse first (see the effect below).
-  const [resultShown, setResultShown] = useState(null);
-  const lastVolumeRef = useRef(1);
+  const [resultShown, setResultShown] = useState<GameState["roundResult"]>(null);
   // How to Play only auto-opens until the player has started a game once
   // (persisted per browser); afterwards it's reachable via the "?" button.
   const [introOpen, setIntroOpen] = useState(
-    () => localStorage.getItem("intro-seen") !== "true"
+    () => readItem("intro-seen") !== "true"
   );
 
-  // Set when the daily should start but the pool hasn't loaded yet; the
-  // effect below starts it as soon as the pool arrives. Returning players
-  // skip the intro, so for them it's set from the first render.
-  const [dailyRequested, setDailyRequested] = useState(
-    () => localStorage.getItem("intro-seen") === "true"
-  );
+  const playback = useVideoPlayback(videoRef);
+  const daily = useDaily({
+    state,
+    actions,
+    userId: user?.id ?? null,
+    // Returning players skip the intro and go straight into the Daily.
+    autoStart: !introOpen,
+    // Practice runs on bundled clips, so it works without the pool.
+    onPoolError: () => {
+      showSourceError("Couldn't load today's daily, so here's Practice instead");
+      actions.startGame();
+    },
+  });
 
-  // Fetch the pool on startup. If it can't load (after retries), fall back
-  // to Practice, which runs on bundled clips and needs no pool.
-  useEffect(() => {
-    loadDailyPool()
-      .then(setPool)
-      .catch((error) => {
-        console.error("Failed to load the daily pool:", error);
-        setDailyRequested(false);
-        setSourceError((prev) => ({
-          trigger: prev.trigger + 1,
-          text: "Couldn't load today's daily, so here's Practice instead",
-        }));
-        actions.startGame();
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (!pool || !dailyRequested) return;
-    setDailyRequested(false);
-    actions.startDaily(dailyClips, puzzleNumber, loadProgress(puzzleNumber) ?? {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pool, dailyRequested, dailyClips, puzzleNumber]);
-
-  // Starts today's daily, resuming any saved progress (or straight to the
-  // results if it's already done). Waits for the pool if it's still loading.
-  function startDaily() {
-    setDailyRequested(true);
+  function showSourceError(text: string) {
+    setSourceError((prev) => ({ trigger: prev.trigger + 1, text }));
   }
 
   // Closes the How to Play popup; on a first visit this also starts the daily.
   function handleIntroClose() {
-    localStorage.setItem("intro-seen", "true");
+    writeItem("intro-seen", "true");
     setIntroOpen(false);
-    if (state.phase === "intro") startDaily();
+    if (state.phase === "intro") daily.start();
   }
 
   // Daily <-> Practice. Leaving the daily is safe: its progress is saved
   // after every guess and restored when switching back. A practice game in
   // progress is discarded.
-  function handleModeChange(mode) {
+  function handleModeChange(mode: GameState["mode"]) {
     videoRef.current?.pause();
-    if (mode === "daily") startDaily();
+    if (mode === "daily") daily.start();
     else {
-      setDailyRequested(false); // don't let a still-loading pool yank them back
+      daily.cancelStart();
       actions.startGame();
     }
   }
-
-  // Save daily progress after every guess, so a refresh can't reset guesses.
-  // Once a round is revealed its guesses are spent, so the next round starts
-  // with a full set.
-  useEffect(() => {
-    if (!isDaily || state.puzzleNumber !== puzzleNumber) return;
-    saveProgress(puzzleNumber, {
-      attempts: state.roundAttempts,
-      remainingGuesses: state.revealed ? MAX_GUESSES : state.remainingGuesses,
-    });
-  }, [isDaily, state.puzzleNumber, state.roundAttempts, state.remainingGuesses, state.revealed, puzzleNumber]);
-
-  // When today's last anime is answered: update the browser streak, and for
-  // signed-in players record the result to their account (the server ignores
-  // repeats, so revisits are harmless and pick up the account's streak).
-  const dailyDone = isDaily && state.roundAttempts.length >= state.totalQuestions;
-  useEffect(() => {
-    if (!dailyDone || state.puzzleNumber !== puzzleNumber) return;
-    const local = recordFinished(puzzleNumber, state.roundAttempts);
-    setDailyStreak({ current: local.current, longest: local.longest });
-    if (!user) return;
-    let cancelled = false;
-    recordDaily(puzzleNumber, state.roundAttempts)
-      .then((server) => {
-        if (!cancelled && server) {
-          setDailyStreak({ current: server.current, longest: server.longest });
-        }
-      })
-      .catch(console.error);
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dailyDone, user]);
-
-  // Keep local playback UI state in sync with the underlying <video> element.
-  // Volume and mute are persisted to localStorage so they survive refreshes
-  // (per browser/device).
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    const handlePlay = () => setPaused(false);
-    const handlePause = () => setPaused(true);
-    const handleVolumeChange = () => {
-      setMuted(video.muted);
-      setVolume(video.volume);
-      localStorage.setItem("player-volume", String(video.volume));
-      localStorage.setItem("player-muted", String(video.muted));
-    };
-
-    // Restore last session's audio settings; fall back to full volume.
-    const savedVolume = parseFloat(localStorage.getItem("player-volume"));
-    video.volume = Number.isFinite(savedVolume)
-      ? Math.min(Math.max(savedVolume, 0), 1)
-      : 1;
-    video.muted = localStorage.getItem("player-muted") === "true";
-    if (video.volume > 0) lastVolumeRef.current = video.volume;
-    video.addEventListener("play", handlePlay);
-    video.addEventListener("pause", handlePause);
-    video.addEventListener("volumechange", handleVolumeChange);
-    return () => {
-      video.removeEventListener("play", handlePlay);
-      video.removeEventListener("pause", handlePause);
-      video.removeEventListener("volumechange", handleVolumeChange);
-    };
-  }, []);
 
   // Record the finished game to the signed-in player's profile, exactly once
   // per gameOver (the ref guard keeps StrictMode's double-invoked effects and
@@ -244,7 +112,7 @@ export default function Game() {
       recordedRef.current = false;
       return;
     }
-    // Daily results are recorded separately (above), not as practice games.
+    // Daily results are recorded separately (in useDaily), not as practice games.
     if (state.mode !== "practice") return;
     if (recordedRef.current || !user || state.roundResults.length === 0) return;
     recordedRef.current = true;
@@ -315,46 +183,6 @@ export default function Game() {
     setResultShown(state.roundResult);
   }, [state.roundResult]);
 
-  // The next four handlers control the <video> element directly through its
-  // ref; the play/pause/volumechange listeners above then sync our UI state.
-
-  function togglePlayPause() {
-    const video = videoRef.current;
-    if (!video) return;
-    if (video.paused) video.play();
-    else video.pause();
-  }
-
-  // Restarts the clip from the beginning and resumes playback if it was paused.
-  function handleRestart() {
-    const video = videoRef.current;
-    if (!video) return;
-    video.currentTime = 0;
-    if (video.paused) video.play().catch(() => {});
-  }
-
-  // Mutes/unmutes, remembering the volume from before muting so unmuting
-  // restores it instead of jumping back to full volume.
-  function handleToggleMute() {
-    const video = videoRef.current;
-    if (!video) return;
-    const nextMuted = !video.muted;
-    video.muted = nextMuted;
-    if (nextMuted) {
-      lastVolumeRef.current = video.volume;
-    } else {
-      video.volume = lastVolumeRef.current;
-    }
-  }
-
-  // Sets the volume from the slider; any manual volume change also unmutes.
-  function handleVolumeChange(nextVolume) {
-    const video = videoRef.current;
-    if (!video) return;
-    video.volume = nextVolume;
-    video.muted = false;
-  }
-
   // Submits the current guess. Empty guesses just show a validation nudge;
   // real ones pause the video and hand off to the game logic for scoring.
   function handleSubmit() {
@@ -409,67 +237,42 @@ export default function Game() {
   // Switches between local and online clips, showing a loading state on the
   // segmented control while the online library is being fetched. Going local
   // also clears an active year filter (the reducer resets it), so the
-  // dropdown re-renders to "All years".
+  // dropdown re-renders to "All years". Failures leave the current game
+  // running and just show a toast.
   async function handleToggleSource() {
     setSourceLoading(true);
-    await actions.toggleClipSource();
+    const ok = await actions.toggleClipSource();
     setSourceLoading(false);
+    if (!ok) showSourceError("Couldn't load the Library — try again later");
   }
 
   // Restricts the game to a single year (online-only) or back to all years.
-  // Failures leave the current game running and just show a toast.
-  async function handleSelectYear(year) {
+  // Failures behave as above.
+  async function handleSelectYear(year: number | null) {
     setSourceLoading(true);
     const result = await actions.selectYear(year);
     setSourceLoading(false);
     if (!result.ok) {
-      setSourceError((prev) => ({
-        trigger: prev.trigger + 1,
-        text:
-          result.reason === "empty"
-            ? `No clips found for ${year}`
-            : "Couldn't load clips — check your connection",
-      }));
+      showSourceError(
+        result.reason === "empty"
+          ? `No clips found for ${year}`
+          : "Couldn't load clips — check your connection"
+      );
     }
   }
 
-  // Global keyboard shortcuts: Space/Arrows/M/R, plus Enter-to-submit
-  useEffect(() => {
-    function handleKeyDown(e) {
-      const inputFocused = document.activeElement === guessInputRef.current;
-      if (inputFocused) return;
-
-      if (e.code === "Space") {
-        e.preventDefault();
-        togglePlayPause();
-      } else if (e.code === "Enter") {
-        if (state.submitVisible) handleSubmit();
-      } else if (e.code === "ArrowRight") {
-        e.preventDefault();
-        const video = videoRef.current;
-        if (video) handleVolumeChange(Math.min(video.volume + 0.1, 1));
-      } else if (e.code === "ArrowLeft") {
-        e.preventDefault();
-        const video = videoRef.current;
-        if (video) handleVolumeChange(Math.max(video.volume - 0.1, 0));
-      } else if (e.code === "KeyM") {
-        e.preventDefault();
-        handleToggleMute();
-      } else if (e.code === "KeyR") {
-        e.preventDefault();
-        handleRestart();
-      }
-    }
-
-    document.addEventListener("keydown", handleKeyDown);
-    return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [state.submitVisible, state.guessValue]);
+  useKeyboardShortcuts({
+    inputRef: guessInputRef,
+    playback,
+    onSubmit: handleSubmit,
+    canSubmit: state.submitVisible,
+  });
 
   // While the round-result sheet is open, Enter dismisses it (matches its
   // Continue button, including the round transition).
   useEffect(() => {
     if (!resultShown) return;
-    function handleKeyDown(e) {
+    function handleKeyDown(e: KeyboardEvent) {
       if (e.code === "Enter") handleContinue();
     }
     document.addEventListener("keydown", handleKeyDown);
@@ -525,14 +328,14 @@ export default function Game() {
           onHoverChange={setControlsHover}
         >
           <MediaControls
-            visible={controlsHover || paused}
-            paused={paused}
-            muted={muted}
-            volume={volume}
-            onPlayPause={togglePlayPause}
-            onRestart={handleRestart}
-            onToggleMute={handleToggleMute}
-            onVolumeChange={handleVolumeChange}
+            visible={controlsHover || playback.paused}
+            paused={playback.paused}
+            muted={playback.muted}
+            volume={playback.volume}
+            onPlayPause={playback.togglePlay}
+            onRestart={playback.restart}
+            onToggleMute={playback.toggleMute}
+            onVolumeChange={playback.changeVolume}
           />
         </VideoPlayer>
 
@@ -562,7 +365,7 @@ export default function Game() {
 
         <GuessInput
           inputRef={guessInputRef}
-          localSearch={isDaily ? searchDailyPool : undefined}
+          localSearch={isDaily ? daily.search : undefined}
           value={state.guessValue}
           onChange={actions.setGuessValue}
           onSubmitEnter={handleSubmit}
@@ -577,7 +380,7 @@ export default function Game() {
             maxGuesses={MAX_GUESSES}
             round={state.questionsAnswered + 1}
             totalRounds={state.totalQuestions}
-            label={isDaily ? `Daily #${puzzleNumber}` : undefined}
+            label={isDaily ? `Daily #${daily.puzzleNumber}` : undefined}
           />
           {/* Clip source and year only apply to Practice. */}
           {!isDaily && (
@@ -629,10 +432,10 @@ export default function Game() {
 
       <DailyResultPopup
         visible={isDaily && state.phase === "gameOver"}
-        puzzleNumber={puzzleNumber}
-        titles={dailyAnime.map((anime) => anime.title)}
+        puzzleNumber={daily.puzzleNumber}
+        titles={daily.anime.map((anime) => anime.title)}
         attempts={state.roundAttempts}
-        streak={dailyStreak}
+        streak={daily.streak}
         onPractice={() => handleModeChange("practice")}
       />
 

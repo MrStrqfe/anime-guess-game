@@ -1,18 +1,25 @@
 import { useEffect, useState } from "react";
-import { msUntilNextPuzzle, pointsFor, MAX_DAILY_POINTS, STAGE_SECONDS, STAGE_POINTS } from "../game/daily";
+import {
+  MAX_DAILY_POINTS,
+  msUntilNextPuzzle,
+  pointsFor,
+  STAGE_POINTS,
+  STAGE_SECONDS,
+  type Attempt,
+} from "../game/daily";
 
 // Per-anime result squares: solved at stage 1 / 2 / 3, or missed.
-const SQUARES = { 1: "🟩", 2: "🟨", 3: "🟧", 0: "🟥" };
+const SQUARES: Record<Attempt, string> = { 1: "🟩", 2: "🟨", 3: "🟧", 0: "🟥" };
 
 // "8s · +100", "1:00 · +30", "Missed"
-function attemptLabel(attempt) {
+function attemptLabel(attempt: Attempt): string {
   if (!attempt) return "Missed";
   const seconds = STAGE_SECONDS[attempt - 1];
   const time = seconds >= 60 ? `${seconds / 60}:00` : `${seconds}s`;
   return `${time} · +${STAGE_POINTS[attempt]}`;
 }
 
-function formatCountdown(ms) {
+function formatCountdown(ms: number): string {
   const total = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
@@ -20,12 +27,21 @@ function formatCountdown(ms) {
   return [h, m, s].map((n) => String(n).padStart(2, "0")).join(":");
 }
 
-export function buildShareText(puzzleNumber, attempts) {
+export function buildShareText(puzzleNumber: number, attempts: Attempt[]): string {
   const points = pointsFor(attempts);
   const url = window.location.origin + window.location.pathname;
   return `AniBlur Daily #${puzzleNumber} · ${points}/${MAX_DAILY_POINTS}\n${attempts
     .map((a) => SQUARES[a])
     .join("")}\n${url}`;
+}
+
+interface DailyResultPopupProps {
+  visible: boolean;
+  puzzleNumber: number;
+  titles: string[];
+  attempts: Attempt[];
+  streak: { current: number; longest: number };
+  onPractice(): void;
 }
 
 // End-of-day sheet for daily mode: points, each anime's title with the stage
@@ -39,7 +55,7 @@ export default function DailyResultPopup({
   attempts,
   streak,
   onPractice,
-}) {
+}: DailyResultPopupProps) {
   const [countdown, setCountdown] = useState(() => msUntilNextPuzzle());
   const [shareNote, setShareNote] = useState("");
 
@@ -67,7 +83,7 @@ export default function DailyResultPopup({
       await navigator.clipboard.writeText(text);
       setShareNote("Copied to clipboard");
     } catch (error) {
-      if (error?.name === "AbortError") return; // user closed the share sheet
+      if (error instanceof Error && error.name === "AbortError") return; // user closed the share sheet
       setShareNote("Couldn't copy — try again");
     }
     setTimeout(() => setShareNote(""), 2200);

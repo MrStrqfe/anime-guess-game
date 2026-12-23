@@ -1,5 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { fetchSuggestions } from "../api/jikan";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { fetchSuggestions, type Suggestion } from "../api/jikan";
+
+interface GuessInputProps {
+  localSearch?(query: string): Suggestion[];
+  inputRef: RefObject<HTMLInputElement | null>;
+  value: string;
+  onChange(value: string): void;
+  onSubmitEnter(): void;
+  submitVisible: boolean;
+  onSubmit(): void;
+}
 
 // The guess row: pill text box with an autocomplete dropdown, plus the blue
 // Submit pill beside it. The parent owns the input value and submit logic;
@@ -13,9 +23,9 @@ export default function GuessInput({
   onSubmitEnter,
   submitVisible,
   onSubmit,
-}) {
-  const [suggestions, setSuggestions] = useState([]);
-  const containerRef = useRef(null);
+}: GuessInputProps) {
+  const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+  const containerRef = useRef<HTMLDivElement>(null);
   // Set when the value change came from clicking a suggestion, so the fetch
   // effect below skips one run instead of reopening the dropdown.
   const justSelectedRef = useRef(false);
@@ -55,8 +65,8 @@ export default function GuessInput({
 
   // Close the dropdown when the user clicks anywhere outside it.
   useEffect(() => {
-    function handleClickOutside(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
+    function handleClickOutside(e: MouseEvent) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setSuggestions([]);
       }
     }

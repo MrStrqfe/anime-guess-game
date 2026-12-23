@@ -1,7 +1,13 @@
 // Inline SVG icons (24×24 viewBox paths from the AniBlur design handoff).
 // Replaces Font Awesome so the app ships no icon font.
 
-function Icon({ path, size = 16, fill = "currentColor" }) {
+interface IconProps {
+  path: string;
+  size?: number;
+  fill?: string;
+}
+
+function Icon({ path, size = 16, fill = "currentColor" }: IconProps) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill={fill} aria-hidden="true">
       <path d={path} />

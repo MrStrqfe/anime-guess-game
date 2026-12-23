@@ -1,11 +1,16 @@
 import { fallbackClips } from "../data/fallbackClips";
 
+export interface Suggestion {
+  mal_id?: number | null;
+  title: string;
+}
+
 // Builds suggestions from the bundled clip library, used whenever the online
 // lookup fails. Matches the query against every accepted answer for a clip
 // but only surfaces the clip's primary title in the dropdown.
-function localSuggestions(query) {
+function localSuggestions(query: string): Suggestion[] {
   const q = query.toLowerCase();
-  const titles = new Set();
+  const titles = new Set<string>();
   for (const { answers } of Object.values(fallbackClips)) {
     if (answers.some((answer) => answer.toLowerCase().includes(q))) {
       titles.add(answers[0]);
@@ -24,7 +29,7 @@ function localSuggestions(query) {
 }
 
 // Primary online source: the Jikan (MyAnimeList) API.
-async function fetchJikanSuggestions(query) {
+async function fetchJikanSuggestions(query: string): Promise<Suggestion[]> {
   const response = await fetch(
     `https://api.jikan.moe/v4/anime?q=${encodeURIComponent(query)}&type=tv&limit=5`
   );
@@ -33,7 +38,7 @@ async function fetchJikanSuggestions(query) {
   if (!Array.isArray(data.data)) throw new Error("Jikan returned a malformed response");
 
   const seenTitles = new Set();
-  const suggestions = [];
+  const suggestions: Suggestion[] = [];
   for (const anime of data.data) {
     const title = anime.title_english || anime.title;
     if (seenTitles.has(title)) continue;
@@ -47,7 +52,7 @@ async function fetchJikanSuggestions(query) {
 // anime database, so it stays up during MyAnimeList outages that take Jikan
 // down with them. AniList also knows each show's MAL id, so suggestions keep
 // the same shape regardless of which source produced them.
-async function fetchAniListSuggestions(query) {
+async function fetchAniListSuggestions(query: string): Promise<Suggestion[]> {
   const response = await fetch("https://graphql.anilist.co", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -69,7 +74,7 @@ async function fetchAniListSuggestions(query) {
   if (!Array.isArray(media)) throw new Error("AniList returned a malformed response");
 
   const seenTitles = new Set();
-  const suggestions = [];
+  const suggestions: Suggestion[] = [];
   for (const anime of media) {
     const title = anime.title.english || anime.title.romaji;
     if (!title || seenTitles.has(title)) continue;
@@ -84,7 +89,7 @@ async function fetchAniListSuggestions(query) {
 // preferring the English title when one exists. Tries Jikan first, then
 // AniList when Jikan is unreachable, and finally the bundled clip library so
 // autocomplete keeps working fully offline.
-export async function fetchSuggestions(query) {
+export async function fetchSuggestions(query: string): Promise<Suggestion[]> {
   try {
     return await fetchJikanSuggestions(query);
   } catch {

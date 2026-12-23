@@ -1,11 +1,18 @@
 import { useEffect, useState } from "react";
 
+interface PopupMessageProps {
+  trigger: number;
+  message: string;
+  id?: string;
+  tone?: "error" | "info";
+}
+
 // A frosted capsule toast that shows `message` for ~2.2 seconds and hides
 // itself. `trigger` is a counter, not a boolean: the parent bumps it each
 // time the toast should appear, which also restarts the timer if it's
 // already showing. `id` distinguishes multiple instances (validation vs.
 // clip-source errors); `tone` colors the little status dot.
-export default function PopupMessage({ trigger, message, id = "popup-message", tone = "error" }) {
+export default function PopupMessage({ trigger, message, id = "popup-message", tone = "error" }: PopupMessageProps) {
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {

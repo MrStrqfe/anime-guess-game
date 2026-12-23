@@ -1,17 +1,23 @@
 import { useEffect, useRef, useState } from "react";
+import type { User } from "@supabase/supabase-js";
 import { useAuth } from "../context/AuthContext";
 import Icon, { PATHS } from "./icons";
 
 // Best-effort friendly name for the signed-in user: OAuth profile name if
 // available, otherwise the part of their email before the @, otherwise a
 // generic fallback.
-function displayName(user) {
+function displayName(user: User): string {
   return (
     user.user_metadata?.full_name ||
     user.user_metadata?.name ||
     user.email?.split("@")[0] ||
     "Player"
   );
+}
+
+interface UserMenuProps {
+  onOpenAuth(): void;
+  onOpenStats(): void;
 }
 
 // Top-right account corner. Guests get a person-icon circle that opens the
@@ -21,16 +27,16 @@ function displayName(user) {
 // `user-menu` / `user-menu-btn` class names are kept as bare hooks for the
 // E2E verification scripts; z-1100 keeps the button above the .popup
 // overlays (z-index 1000) so it stays clickable on the intro screen.
-export default function UserMenu({ onOpenAuth, onOpenStats }) {
+export default function UserMenu({ onOpenAuth, onOpenStats }: UserMenuProps) {
   const { user, enabled, loading, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
-  const wrapperRef = useRef(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
 
   // Close the dropdown when the user clicks anywhere outside it.
   useEffect(() => {
     if (!menuOpen) return;
-    function handleClickOutside(e) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target)) {
+    function handleClickOutside(e: MouseEvent) {
+      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
     }

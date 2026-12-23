@@ -1,5 +1,15 @@
 import Icon, { PATHS } from "./icons";
 
+interface RoundResultPopupProps {
+  result: { correct: boolean } | null;
+  revealedTitle?: string;
+  round: number;
+  totalRounds: number;
+  score: number;
+  points?: number;
+  onContinue(): void;
+}
+
 // End-of-round sheet: blue check badge for a correct guess, red × for a
 // miss, with the revealed title as the hero. Hidden while `result` is null
 // (i.e. mid-round). `round`/`score` feed the quiet meta line; `points`
@@ -12,7 +22,7 @@ export default function RoundResultPopup({
   score,
   points,
   onContinue,
-}) {
+}: RoundResultPopupProps) {
   const correct = result?.correct ?? true;
   const hidden = result === null;
 

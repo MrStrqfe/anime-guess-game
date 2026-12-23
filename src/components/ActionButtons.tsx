@@ -2,7 +2,7 @@ import Icon, { PATHS } from "./icons";
 
 // Clip-source controls: a Featured/Library segmented control (local clips
 // vs. the AnimeThemes.moe library) and the year filter. Purely
-// presentational — source-switch and year-select logic live in App.
+// presentational — source-switch and year-select logic live in Game.
 
 // Selectable years: current year down to 2000. AnimeThemes.moe coverage gets
 // thin before that, and "No clips found" toasts handle any empty year anyway.
@@ -16,10 +16,18 @@ const segmentBase =
   "cursor-pointer transition-[background-color,color] duration-[250ms] " +
   "disabled:opacity-60 disabled:cursor-wait";
 
-function segmentClasses(selected) {
+function segmentClasses(selected: boolean) {
   return `${segmentBase} ${
     selected ? "bg-fill-selected text-light font-medium" : "bg-transparent text-dim font-normal"
   }`;
+}
+
+interface ActionButtonsProps {
+  usingOnlineClips: boolean;
+  sourceLoading: boolean;
+  onToggleSource(): void;
+  selectedYear: number | null;
+  onSelectYear(year: number | null): void;
 }
 
 export default function ActionButtons({
@@ -28,7 +36,7 @@ export default function ActionButtons({
   onToggleSource,
   selectedYear,
   onSelectYear,
-}) {
+}: ActionButtonsProps) {
   // Clicking the segment that isn't active switches the source; clicking the
   // active one is a no-op. `clip-source-btn` stays as the id of whichever
   // segment performs the switch, preserving the E2E contract that clicking

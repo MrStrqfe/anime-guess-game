@@ -1,6 +1,6 @@
 // Static page header: Apple-style wordmark + quiet tagline. No props or
 // state. `anime-header` stays as a class hook for the short-window
-// (max-height) rules in styles.css.
+// (max-height) rules in globals.css.
 export default function Header() {
   return (
     <header className="anime-header relative z-10 text-center mb-[clamp(0.6rem,2vh,1.6rem)] max-phone:px-[56px]">

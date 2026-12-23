@@ -2,34 +2,97 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 import {
   getDailyAnime,
-  getPuzzleNumber,
+  getDailyNumber,
   MAX_DAILY_POINTS,
   msUntilNextPuzzle,
   pointsFor,
-  searchPool,
+  searchTitles,
   stageIndex,
   stageLimit,
   type PoolAnime,
+  type TitleEntry,
 } from "./daily";
+import { normalizeTitle } from "./titles";
 
-const pool: PoolAnime[] = JSON.parse(readFileSync("public/data/dailyPool.json", "utf8"));
-const titles = (n: number) => getDailyAnime(pool, n).map((anime) => anime.title);
+const pool: PoolAnime[] = JSON.parse(readFileSync("src/server/dailyPool.json", "utf8"));
+const positions = (n: number) => getDailyAnime(pool, n).map((anime) => pool.indexOf(anime));
+const days = (count: number) => Array.from({ length: count }, (_, i) => i + 1);
 
-test("picks match the live site", () => {
-  expect(titles(1)).toEqual(["BLUE LOCK", "Kabaneri of the Iron Fortress", "Wistoria: Wand and Sword"]);
-  expect(titles(45)).toEqual(["Akashic Records of Bastard Magic Instructor", "Monster", "Attack on Titan"]);
-  expect(titles(111)).toEqual(["DRIFTERS", "Fullmetal Alchemist", "BLUE LOCK"]); // pool wraps round
+test("each day has 4, 4 and 2 from the three popularity groups", () => {
+  const secondGroup = Math.round(pool.length * 0.4);
+  const thirdGroup = Math.round(pool.length * 0.8);
+  for (const day of days(200)) {
+    const picks = positions(day);
+    expect(new Set(picks).size).toBe(10);
+    expect(picks.filter((i) => i < secondGroup)).toHaveLength(4);
+    expect(picks.filter((i) => i >= secondGroup && i < thirdGroup)).toHaveLength(4);
+    expect(picks.filter((i) => i >= thirdGroup)).toHaveLength(2);
+  }
+});
+
+test("the most popular anime comes first", () => {
+  for (const day of days(200)) {
+    const picks = positions(day);
+    expect(picks).toEqual([...picks].sort((a, b) => a - b));
+  }
+});
+
+test("no anime repeats within 69 days", () => {
+  const picks = days(69).flatMap(positions);
+  expect(new Set(picks).size).toBe(690);
+});
+
+// "Fruits Basket" and "Fruits Basket (2019)" are both in the pool.
+test("a show and its remake never share a day", () => {
+  for (const day of days(69)) {
+    const names = getDailyAnime(pool, day).map((anime) => normalizeTitle(anime.title.replace(/\(\d{4}\).*$/, "")));
+    expect(new Set(names).size, `Daily #${day}`).toBe(10);
+  }
+});
+
+// Changing the pool, seeds or groups changes every player's Dailies, so this
+// should only ever fail on purpose.
+test("picks are the same every time", () => {
+  const titles = (n: number) => getDailyAnime(pool, n).map((anime) => anime.title);
+  expect(titles(1)).toMatchInlineSnapshot(`
+    [
+      "Your lie in April",
+      "Fruits Basket (2019)",
+      "Moriarty the Patriot",
+      "Plunderer",
+      "SCHOOL-LIVE!",
+      "The Ramparts of Ice",
+      "The Girl I Like Forgot Her Glasses",
+      "By the Grace of the Gods",
+      "Anti-Magic Academy: The 35th Test Platoon",
+      "Attack on Titan: Junior High",
+    ]
+  `);
+  expect(titles(50)).toMatchInlineSnapshot(`
+    [
+      "Bungo Stray Dogs",
+      "Miss Kobayashi's Dragon Maid",
+      "The Pet Girl of Sakurasou",
+      "ORESUKI: Are you the only one who loves me?",
+      "Hunter x Hunter",
+      "Keep Your Hands Off Eizouken!",
+      "EDENS ZERO",
+      "Chainsmoker Cat",
+      "ONIMAI: I'm Now Your Sister!",
+      "Yamada's First Time: B Gata H Kei",
+    ]
+  `);
 });
 
 test("the number follows the local calendar date", () => {
-  expect(getPuzzleNumber(new Date(2026, 10, 8, 0, 0))).toBe(1);
-  expect(getPuzzleNumber(new Date(2026, 11, 22, 23, 59))).toBe(45);
-  expect(getPuzzleNumber(new Date(2026, 11, 23, 0, 0))).toBe(46);
+  expect(getDailyNumber(new Date(2026, 10, 8, 0, 0))).toBe(1);
+  expect(getDailyNumber(new Date(2026, 11, 22, 23, 59))).toBe(45);
+  expect(getDailyNumber(new Date(2026, 11, 23, 0, 0))).toBe(46);
 });
 
 // Run with TZ=America/Edmonton so March 2027 really contains a clock change.
 test("clock changes never skip or repeat a day", () => {
-  const n = (day: number) => getPuzzleNumber(new Date(2027, 2, day, 12));
+  const n = (day: number) => getDailyNumber(new Date(2027, 2, day, 12));
   for (let day = 2; day <= 31; day++) expect(n(day) - n(day - 1)).toBe(1);
 });
 
@@ -40,7 +103,7 @@ test("the countdown runs to the next local midnight", () => {
 test("each stage is worth fewer points, and a miss is worth none", () => {
   expect(pointsFor([1, 2, 3])).toBe(190);
   expect(pointsFor([0, 0, 0])).toBe(0);
-  expect(MAX_DAILY_POINTS).toBe(300);
+  expect(MAX_DAILY_POINTS).toBe(1000);
 });
 
 test("each miss unlocks a longer stage", () => {
@@ -50,14 +113,20 @@ test("each miss unlocks a longer stage", () => {
 });
 
 test("title search looks at every accepted answer but shows the display title", () => {
-  const results = searchPool(pool, "shingeki no kyojin").map((result) => result.title);
+  const results = searchTitles(pool, "shingeki no kyojin").map((result) => result.title);
   expect(results).toContain("Attack on Titan");
 });
 
+const entry = (title: string): TitleEntry => ({ malId: null, title, answers: [title] });
+
 test("title search puts titles that start with the query first", () => {
-  const anime = (title: string): PoolAnime => ({
-    anilistId: 1, malId: null, title, answers: [title], hints: [], videoUrl: title,
-  });
-  const small = [anime("The Blue Sky"), anime("Blue Lock")];
-  expect(searchPool(small, "blue").map((result) => result.title)).toEqual(["Blue Lock", "The Blue Sky"]);
+  const small = [entry("The Blue Sky"), entry("Blue Lock")];
+  expect(searchTitles(small, "blue").map((result) => result.title)).toEqual(["Blue Lock", "The Blue Sky"]);
+});
+
+test("searching ignores apostrophes and punctuation", () => {
+  const small = [entry("Hell’s Paradise"), entry("Steins;Gate")];
+  expect(searchTitles(small, "hells paradise").map((result) => result.title)).toEqual(["Hell’s Paradise"]);
+  expect(searchTitles(small, "steins gate").map((result) => result.title)).toEqual(["Steins;Gate"]);
+  expect(searchTitles(small, "!!!")).toEqual([]);
 });

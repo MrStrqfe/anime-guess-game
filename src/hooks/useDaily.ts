@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { recordDaily } from "../api/stats";
-import { getDailyAnime, MAX_GUESSES, searchPool, type PoolAnime } from "../game/daily";
+import { getDailyAnime, MAX_GUESSES, searchTitles, type PoolAnime } from "../game/daily";
 import type { ClipMap, GameState } from "../game/reducer";
 import { loadDailyPool } from "../lib/dailyPoolLoader";
 import {
@@ -42,7 +42,7 @@ export function useDaily({ state, actions, userId, autoStart, onPoolError }: Dai
   });
 
   const anime = useMemo(() => (pool ? getDailyAnime(pool, puzzleNumber) : []), [pool, puzzleNumber]);
-  const search = useCallback((query: string) => (pool ? searchPool(pool, query) : []), [pool]);
+  const search = useCallback((query: string) => (pool ? searchTitles(pool, query) : []), [pool]);
 
   // The clip map the game reducer expects, in play order. The display title
   // goes first so the result sheet reveals it; `hints` unlock stage by stage.

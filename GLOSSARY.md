@@ -8,12 +8,20 @@ A free game where players identify anime from short, blurred clips of their open
 The set of ten anime shared by everyone on the same calendar date, playable once per player and scored out of 1000 points.
 _Avoid_: Puzzle, daily challenge
 
+**Finished Daily**:
+A Daily in which the player has completed all ten anime on its date. Only a Finished Daily counts towards a Streak, stats, the Distribution or the Friends Leaderboard; an unfinished one can be resumed that day and is then lost.
+_Avoid_: Completed puzzle, partial score
+
+**Pool**:
+All the anime a Daily can draw from. It is divided by popularity, so each Daily mixes well-known and lesser-known anime.
+_Avoid_: Library, database, clip list
+
 **Practice**:
-The replayable, casual game. Its results never affect the Distribution, a Streak, or any comparison between players.
+The replayable, casual game. No stats are kept for it, and its results never affect the Distribution, a Streak, or any comparison between players.
 _Avoid_: Classic mode, normal mode
 
 **Streak**:
-The number of consecutive days on which a player finished the Daily, whatever their score. Practice has no Streak.
+The number of consecutive days with a Finished Daily, whatever the score. Practice has no Streak.
 _Avoid_: Answer streak, correct-answer streak
 
 **Distribution**:

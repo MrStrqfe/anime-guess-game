@@ -31,7 +31,7 @@ An interactive web game that challenges users to identify anime series by watchi
 
 ## Features
 
-- **Daily mode** (the default screen): the same three anime for everyone each day, drawn from the 500 most popular TV anime. Clips unlock in stages (8s → 30s → 1 min) with a hint at each stage, and earlier guesses score more points. Results are shareable as an emoji grid, with a day streak and a countdown to the next puzzle.
+- **Daily mode** (the default screen): the same ten anime for everyone each day, drawn from the 1000 most popular TV anime. Clips unlock in stages (8s → 30s → 1 min) with a hint at each stage, and earlier guesses score more points. Results are shareable as an emoji grid, with a day streak and a countdown to the next puzzle.
 - **Practice mode**: the original ten-round game, with Featured/Library clips and a year filter.
 - Guess anime by watching opening clips.
 - Blurred videos for increased challenge.
@@ -52,7 +52,7 @@ An interactive web game that challenges users to identify anime series by watchi
 
 ### Daily
 
-Everyone gets the same three anime each day; a new puzzle starts at your local midnight.
+Everyone gets the same ten anime each day, a mix of famous and lesser known; a new Daily starts at your local midnight.
 
 1. Listen to the first **8 seconds** of the blurred opening and guess the anime.
 2. A wrong guess or **Skip** unlocks the next stage: the clip extends to **30 seconds**, then **1 minute**, the blur eases, and a hint appears (genres and season first, then studio and main character). On the last stage, Skip becomes **Give up**.
@@ -65,10 +65,10 @@ Everyone gets the same three anime each day; a new puzzle starts at your local m
    | 1 minute, 2 hints | 30 |
    | Missed | 0 |
 
-4. After all three (up to 300 points), share your result:
+4. After all ten (up to 1000 points), share your result:
    ```
-   AniBlur Daily #12 · 190/300
-   🟩🟥🟨
+   AniBlur Daily #12 · 640/1000
+   🟩🟩🟨🟩🟨🟧🟩🟨🟧🟥
    ```
    🟩 8s · 🟨 30s · 🟧 1 min · 🟥 missed
 5. Your progress is saved after every guess, so refreshing can't reset a round. Come back tomorrow to keep your day streak going.
@@ -100,7 +100,7 @@ Sign in from the top-right corner (email/password or Google). When signed in, ev
 - **Games played**, **total correct**, and **best score** (best score only counts full 10-question games)
 - **Average score** and **accuracy**
 
-Daily results are saved too: **dailies played**, **top score** and **average points**, **perfect days** (all three at 8 seconds, 300 points), and your **day streak** (consecutive days with a finished daily, any score). Guests keep their daily progress and streak in the browser.
+Daily results are saved too: **dailies played**, **top score** and **average points**, **perfect days** (all ten at 8 seconds, 1000 points), and your **day streak** (consecutive days with a finished daily, any score). Guests keep their daily progress and streak in the browser.
 
 Stats are stored in [Supabase](https://supabase.com) (Postgres + auth). All stat aggregation happens server-side in a database function — the client can only report a game's round results, never write stats directly. Guests can always play; their results just aren't saved.
 
@@ -167,11 +167,11 @@ npm test         # run the tests
 npm run typecheck   # check types
 npm run build    # production build
 npm run start    # run the production build locally
-npm run build:pool  # rebuild the Daily anime pool (public/data/dailyPool.json)
+npm run build:pool  # rebuild the Daily anime pool and its titles
 npm run optimize:videos  # compress Practice clips; do this before committing new ones
 ```
 
-**Daily pool.** `scripts/build-daily-pool.mjs` takes the 500 most popular TV anime from AniList, drops sequels, looks up each one's first clean opening on AnimeThemes, and writes `public/data/dailyPool.json` (about 330 anime). The file is committed so every player gets the same picks. Only rebuild it deliberately: a new pool reshuffles every future day's anime.
+**Daily pool.** `scripts/build-daily-pool.mjs` takes the 1000 most popular TV anime from AniList, drops sequels, looks up each one's first clean opening on AnimeThemes, and writes `src/server/dailyPool.json` (about 700 anime, with answers) and `public/data/titles.json` (just the titles, for suggestions). Both are committed so every player gets the same picks. Only rebuild it deliberately: a new pool reshuffles every future day's anime.
 
 **Preview other days.** In dev, add `?day=N` to the URL (e.g. `http://localhost:3000/?day=5`) to play Daily #N. Previews keep their progress separately, so they don't touch your real streak.
 

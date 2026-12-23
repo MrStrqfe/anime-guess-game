@@ -1,7 +1,7 @@
 import { DAILY_ROUNDS, MAX_DAILY_POINTS } from "../game/daily";
 
 const STEPS = [
-  `Every day brings ${DAILY_ROUNDS} new anime, picked from the 500 most popular.`,
+  `Every day brings ${DAILY_ROUNDS} new anime, picked from the 1000 most popular.`,
   "You hear the first 8 seconds of each blurred opening. Type its title — suggestions appear as you type.",
   "A wrong guess or Skip unlocks more of the clip (30s, then 1 minute) and a hint.",
   `Guess early for more points: 100, 60 or 30 per anime, up to ${MAX_DAILY_POINTS} a day.`,

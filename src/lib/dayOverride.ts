@@ -1,4 +1,4 @@
-import { getPuzzleNumber } from "../game/daily";
+import { getDailyNumber } from "../game/daily";
 
 // Dev helper: ?day=N on the URL previews a different puzzle number. It also
 // keeps that preview's progress separate, so it never touches real streaks.
@@ -13,5 +13,5 @@ export const DAILY_STORAGE_PREFIX = dayOverride() ? "daily-preview" : "daily";
 
 // The Daily number in play: today's, unless ?day=N asks for another.
 export function currentPuzzleNumber(): number {
-  return dayOverride() ?? getPuzzleNumber(new Date());
+  return dayOverride() ?? getDailyNumber(new Date());
 }

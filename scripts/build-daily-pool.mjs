@@ -1,23 +1,27 @@
-// Builds public/data/dailyPool.json: the anime the Daily game draws from.
+// Builds the anime the Daily draws from:
+//   src/server/dailyPool.json  everything, for the server only (has answers)
+//   public/data/titles.json    just the titles, for suggestions
 //
 //   npm run build:pool
 //
-// 1. Fetches the 500 most popular TV anime from AniList.
-// 2. Drops sequel seasons, so every daily answer is a distinct show.
+// 1. Fetches the 1000 most popular TV anime from AniList.
+// 2. Drops sequel seasons, so every Daily answer is a distinct show.
 // 3. Looks up each show's first clean opening on AnimeThemes (GraphQL API).
-// 4. Writes { title, answers, hints, videoUrl, ... } for each show that has one.
+// 4. Writes { title, answers, hints, videoUrl, ... } for each show that has
+//    one, most popular first (the Daily's popularity groups rely on this).
 //
 // The result is committed, not fetched at runtime, so every player gets the
 // same picks each day. Rebuilding it reshuffles future days (see
 // src/game/daily.ts), so only rebuild deliberately.
 
-import { writeFile } from "node:fs/promises";
-import { getTitleVariants } from "../src/game/titles.ts";
+import { mkdir, writeFile } from "node:fs/promises";
+import { getTitleVariants, normalizeTitle } from "../src/game/titles.ts";
 
-const POOL_SIZE = 500;
+const POOL_SIZE = 1000;
 const ANILIST_PAGE_SIZE = 50;
 const THEMES_BATCH_SIZE = 50;
-const OUTPUT = new URL("../public/data/dailyPool.json", import.meta.url);
+const POOL_OUTPUT = new URL("../src/server/dailyPool.json", import.meta.url);
+const TITLES_OUTPUT = new URL("../public/data/titles.json", import.meta.url);
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -29,7 +33,7 @@ async function graphql(url, query, variables = {}) {
       headers: {
         "Content-Type": "application/json",
         Accept: "application/json",
-        "User-Agent": "AniBlur-daily-pool-builder",
+        "User-Agent": "daily-pool-builder",
       },
       body: JSON.stringify({ query, variables }),
     });
@@ -86,7 +90,11 @@ async function fetchTopAnime() {
 // A sequel season has a TV/ONA prequel. Spin-offs and side stories are
 // separate shows and stay in.
 const SERIES_FORMATS = new Set(["TV", "TV_SHORT", "ONA"]);
+// Catches sequels AniList doesn't link to a prequel: "... Season 2", "... II".
+const SEQUEL_TITLE = /\b[Ss]eason ([2-9]|\d{2,})\b|\s(II|III|IV)$/;
+const displayTitle = (media) => media.title.english || media.title.romaji;
 function isSequel(media) {
+  if (SEQUEL_TITLE.test(displayTitle(media))) return true;
   return media.relations.edges.some(
     (edge) =>
       edge.relationType === "PREQUEL" &&
@@ -230,6 +238,21 @@ export function buildHints(media, answers) {
   return [hint1 || episodes, hint2 || episodes];
 }
 
+// Drops shows that only differ from another one in the pool by a sequel
+// number or punctuation: "PSYCHO-PASS 3", "NEW GAME!!".
+export function dropNumberedSequels(pool) {
+  const all = new Set(pool.map((anime) => normalizeTitle(anime.title)));
+  const seen = new Set();
+  return pool.filter((anime) => {
+    const title = normalizeTitle(anime.title);
+    const base = title.replace(/ [2-9]$/, "");
+    const isRepeat = seen.has(title) || (base !== title && all.has(base));
+    seen.add(title);
+    if (isRepeat) console.log(`Dropped sequel: ${anime.title}`);
+    return !isRepeat;
+  });
+}
+
 async function main() {
   const top = await fetchTopAnime();
   const originals = top.filter((media) => !isSequel(media));
@@ -237,18 +260,18 @@ async function main() {
 
   const themes = await fetchThemes(originals.map((media) => media.id));
 
-  const pool = [];
+  const candidates = [];
   const skipped = [];
   for (const media of originals) {
     const anime = themes.get(media.id);
     const videoUrl = anime && pickOpVideo(anime);
-    const title = media.title.english || media.title.romaji;
+    const title = displayTitle(media);
     if (!videoUrl) {
       skipped.push(title);
       continue;
     }
     const answers = buildAnswers(media, anime);
-    pool.push({
+    candidates.push({
       anilistId: media.id,
       malId: media.idMal,
       title,
@@ -258,8 +281,17 @@ async function main() {
     });
   }
 
-  await writeFile(OUTPUT, JSON.stringify(pool, null, 1) + "\n");
-  console.log(`\nWrote ${pool.length} anime to public/data/dailyPool.json`);
+  const pool = dropNumberedSequels(candidates);
+
+  // Alphabetical, so the public file says nothing about popularity or order.
+  const titles = pool
+    .map(({ malId, title, answers }) => ({ malId, title, answers }))
+    .sort((a, b) => a.title.localeCompare(b.title, "en"));
+
+  await mkdir(new URL(".", POOL_OUTPUT), { recursive: true });
+  await writeFile(POOL_OUTPUT, JSON.stringify(pool, null, 1) + "\n");
+  await writeFile(TITLES_OUTPUT, JSON.stringify(titles) + "\n");
+  console.log(`\nWrote ${pool.length} anime to src/server/dailyPool.json and public/data/titles.json`);
   if (skipped.length) console.log(`Skipped ${skipped.length} with no clean opening: ${skipped.join(", ")}`);
 }
 

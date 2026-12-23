@@ -10,7 +10,10 @@
     "optimize:videos": "scripts/optimize-videos.sh",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "TZ=America/Edmonton vitest run"
+  },
+  "engines": {
+    "node": ">=22.18"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.110.0",

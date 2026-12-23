@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fetchAnimeThemes } from "../api/animeThemes";
 import { AuthProvider } from "../context/AuthContext";
-import { getPuzzleNumber, type PoolAnime } from "../game/daily";
+import { getDailyNumber, type PoolAnime } from "../game/daily";
 import { loadDailyPool } from "../lib/dailyPoolLoader";
 import { reloadPage } from "../lib/reloadPage";
 import Game from "./Game";
@@ -13,7 +13,7 @@ vi.mock("../api/animeThemes");
 vi.mock("../lib/reloadPage");
 vi.mock("../api/jikan", () => ({ fetchSuggestions: async () => [] }));
 
-const pool: PoolAnime[] = Array.from({ length: 6 }, (_, i) => ({
+const pool: PoolAnime[] = Array.from({ length: 30 }, (_, i) => ({
   anilistId: i,
   malId: i,
   title: `Anime ${i}`,
@@ -57,7 +57,7 @@ test("falls back to Practice when the pool cannot load", async () => {
 test("a returning player resumes today's Daily with their spent guesses", async () => {
   vi.mocked(loadDailyPool).mockResolvedValue(pool);
   localStorage.setItem(
-    `daily-${getPuzzleNumber(new Date())}`,
+    `daily-${getDailyNumber(new Date())}`,
     JSON.stringify({ attempts: [1], remainingGuesses: 1 })
   );
   renderGame();
@@ -117,7 +117,7 @@ async function renderDailyOn(date: Date, attempts: number[]) {
   vi.useFakeTimers({ toFake: ["Date"], now: date });
   vi.mocked(loadDailyPool).mockResolvedValue(pool);
   localStorage.setItem(
-    `daily-${getPuzzleNumber(date)}`,
+    `daily-${getDailyNumber(date)}`,
     JSON.stringify({ attempts, remainingGuesses: 3 })
   );
   renderGame();
@@ -125,7 +125,7 @@ async function renderDailyOn(date: Date, attempts: number[]) {
 }
 
 test("results left open overnight reload into the new Daily", async () => {
-  await renderDailyOn(BEFORE_MIDNIGHT, [1, 1, 1]);
+  await renderDailyOn(BEFORE_MIDNIGHT, Array(10).fill(1));
   expect(reloadPage).not.toHaveBeenCalled();
   vi.setSystemTime(NEXT_MORNING);
   await waitFor(() => expect(reloadPage).toHaveBeenCalled(), { timeout: 2500 });

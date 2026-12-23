@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDaily } from "../hooks/useDaily";
 import { useGameState } from "../hooks/useGameState";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
-import { useVideoPlayback } from "../hooks/useVideoPlayback";
+import { playClip, useVideoPlayback } from "../hooks/useVideoPlayback";
 import { useAuth } from "../context/AuthContext";
 import { MAX_GUESSES, STAGE_SECONDS, STAGE_POINTS, stageIndex, stageLimit } from "../game/daily";
 import type { GameState } from "../game/reducer";
@@ -137,7 +137,7 @@ export default function Game() {
     const video = videoRef.current;
     if (!video) return;
     video.currentTime = 0;
-    video.play().catch(() => {});
+    playClip(video);
   }, [isDaily, state.currentClipUrl, state.remainingGuesses, state.revealed]);
 
   // Round verdict choreography. A correct answer earns a soft blue pulse on
@@ -326,11 +326,12 @@ export default function Game() {
           />
         </VideoPlayer>
 
-        {/* While the reveal sheet is up, warm the next round's clip (index +
-            first bytes only) so it starts instantly, instead of preloading
-            the whole library up front. */}
+        {/* While the reveal sheet is up, warm the next round's clip so it
+            starts instantly, instead of preloading the whole library up
+            front. `preload` must match VideoPlayer's: then the browser reuses
+            what it has, instead of asking AnimeThemes for it twice. */}
         {state.revealed && state.upcomingClipUrl && (
-          <video src={state.upcomingClipUrl} preload="metadata" muted hidden aria-hidden="true" />
+          <video src={state.upcomingClipUrl} preload="auto" muted hidden aria-hidden="true" />
         )}
 
         {dailyLive && (

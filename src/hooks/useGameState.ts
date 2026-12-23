@@ -1,4 +1,4 @@
-import { useReducer, useCallback } from "react";
+import { useCallback, useReducer, useRef } from "react";
 import { fallbackClips } from "../data/fallbackClips";
 import { fetchAnimeThemes } from "../api/animeThemes";
 import type { DailyView, GuessResult } from "../game/dailyView";
@@ -15,13 +15,19 @@ export type GameActions = ReturnType<typeof useGameState>["actions"];
 export function useGameState() {
   const [state, dispatch] = useReducer(reducer, initialState);
 
+  // Library clips can take a while. This counts everything that picks what to
+  // play, so a load that has been overtaken by a newer choice is dropped.
+  const latestChoiceRef = useRef(0);
+
   // Practice: the original 10-round game on the bundled clips.
   const startGame = useCallback(() => {
+    latestChoiceRef.current++;
     dispatch({ type: "START_GAME", videoClips: fallbackClips });
   }, []);
 
   // Daily: shows what the server answered. useDaily does the asking.
   const showDaily = useCallback((view: DailyView) => {
+    latestChoiceRef.current++;
     dispatch({ type: "DAILY_LOADED", view });
   }, []);
   const startSending = useCallback(() => {
@@ -41,13 +47,15 @@ export function useGameState() {
   // are mutually resetting, so the dropdown reads "All years" afterwards.
   const toggleClipSource = useCallback(async () => {
     const goingOnline = !state.usingOnlineClips;
+    const choice = ++latestChoiceRef.current;
     try {
       const videoClips = goingOnline ? await fetchAnimeThemes() : fallbackClips;
+      if (choice !== latestChoiceRef.current) return true;
       dispatch({ type: "SWITCH_SOURCE", videoClips, usingOnlineClips: goingOnline, year: null });
       return true;
     } catch (error) {
       console.error("Failed to switch clip source:", error);
-      return false;
+      return choice !== latestChoiceRef.current;
     }
   }, [state.usingOnlineClips]);
 
@@ -56,8 +64,10 @@ export function useGameState() {
   // clips. Returns { ok, reason? } so the caller can surface errors; on
   // failure the current game is left untouched, matching toggleClipSource.
   const selectYear = useCallback(async (year: number | null): Promise<SelectYearResult> => {
+    const choice = ++latestChoiceRef.current;
     try {
       const videoClips = year === null ? fallbackClips : await fetchAnimeThemes({ year });
+      if (choice !== latestChoiceRef.current) return { ok: true };
       if (year !== null && Object.keys(videoClips).length === 0) {
         return { ok: false, reason: "empty" };
       }
@@ -65,6 +75,7 @@ export function useGameState() {
       return { ok: true };
     } catch (error) {
       console.error("Failed to load clips for year", year, error);
+      if (choice !== latestChoiceRef.current) return { ok: true };
       return { ok: false, reason: "network" };
     }
   }, []);

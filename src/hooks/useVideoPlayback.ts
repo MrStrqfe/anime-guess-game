@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { readItem, writeItem } from "../lib/storage";
 
+// Browsers ignore play() on a clip that failed to load, so load it again first.
+export function playClip(video: HTMLVideoElement): void {
+  if (video.error) video.load();
+  video.play().catch(() => {});
+}
+
 // Play/pause/volume state and controls for the clip. The controls act on the
 // <video> element directly; its events then update the state here, so the UI
 // always matches what the element is really doing.
@@ -42,7 +48,7 @@ export function useVideoPlayback(videoRef: RefObject<HTMLVideoElement | null>) {
   function togglePlay() {
     const video = videoRef.current;
     if (!video) return;
-    if (video.paused) video.play().catch(() => {});
+    if (video.paused) playClip(video);
     else video.pause();
   }
 
@@ -51,7 +57,7 @@ export function useVideoPlayback(videoRef: RefObject<HTMLVideoElement | null>) {
     const video = videoRef.current;
     if (!video) return;
     video.currentTime = 0;
-    if (video.paused) video.play().catch(() => {});
+    if (video.paused) playClip(video);
   }
 
   // Mutes/unmutes, remembering the volume from before muting so unmuting

@@ -20,7 +20,13 @@ import {
 //
 // `maxTime` (daily mode) caps playback: at that many seconds the clip pauses
 // and rewinds to the start, so Play replays only the unlocked part.
+//
+// AnimeThemes allows each player about 5 clip requests at once, then one every
+// 5 seconds or so, and refuses the rest. A clip takes 2 or 3, so one that fails
+// is loaded again after each of RETRY_DELAYS (long enough to earn a few more)
+// before asking the player.
 const FULL_BLUR = { px: 10, scale: 1.12 };
+const RETRY_DELAYS = [1000, 6000, 12_000];
 
 interface VideoPlayerProps {
   src: string;
@@ -38,6 +44,48 @@ const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(function Vide
   const innerRef = useRef<HTMLVideoElement>(null);
   useImperativeHandle(ref, () => innerRef.current!);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const retriesRef = useRef(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  // Every clip starts with a clean slate.
+  useEffect(() => {
+    retriesRef.current = 0;
+    wantsPlayRef.current = false;
+    setFailed(false);
+    return () => clearTimeout(retryTimerRef.current);
+  }, [src]);
+
+  // Whether the player wants the clip playing. A clip that breaks also pauses,
+  // and so does load(), but neither was the player's choice.
+  const wantsPlayRef = useRef(false);
+  function reload() {
+    const video = innerRef.current;
+    if (!video) return;
+    const wantsPlay = wantsPlayRef.current;
+    video.load();
+    if (wantsPlay) video.play().catch(() => {});
+  }
+
+  function handleError() {
+    const delay = RETRY_DELAYS[retriesRef.current];
+    clearTimeout(retryTimerRef.current);
+    if (delay === undefined) {
+      setLoading(false);
+      setFailed(true);
+      return;
+    }
+    retriesRef.current++;
+    setLoading(true);
+    retryTimerRef.current = setTimeout(reload, delay);
+  }
+
+  function handleTryAgain() {
+    retriesRef.current = 0;
+    setFailed(false);
+    setLoading(true);
+    reload();
+  }
 
   // Read through a ref so the playback loop below always sees the latest
   // limit without restarting.
@@ -85,27 +133,45 @@ const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(function Vide
         id="anime-video"
         ref={innerRef}
         src={src || undefined}
-        // "metadata" rather than "auto": the browser fetches only the index
-        // up front, then streams the byte ranges actually played (HTTP 206).
-        // A daily stage 1 plays 8s, so most of the file is never downloaded.
-        preload="metadata"
-        onLoadStart={() => setLoading(Boolean(src))}
+        // "auto" rather than "metadata": the browser then keeps one download
+        // going instead of stopping and asking again, which takes about half
+        // the requests (see RETRY_DELAYS). It still only buffers a little ahead.
+        preload="auto"
+        onLoadStart={() => {
+          clearTimeout(retryTimerRef.current);
+          setLoading(Boolean(src));
+        }}
+        onPlay={() => {
+          wantsPlayRef.current = true;
+        }}
+        onPause={() => {
+          if (!innerRef.current?.error) wantsPlayRef.current = false;
+        }}
         onLoadedMetadata={() => setLoading(false)}
         onCanPlay={() => setLoading(false)}
-        onError={() => setLoading(false)}
+        onError={handleError}
         style={{
           filter: revealed ? "none" : `blur(${blur.px}px) saturate(1.25)`,
           transform: revealed ? "scale(1)" : `scale(${blur.scale})`,
         }}
       ></video>
-      {!revealed && !loading && <div className="video-shimmer"></div>}
+      {!revealed && !loading && !failed && <div className="video-shimmer"></div>}
       {loading && (
         <div className="video-loading">
           <div className="spinner"></div>
           <div className="text-[13px] text-dim tracking-[-0.01em]">Loading opening…</div>
         </div>
       )}
-      {children}
+      {failed ? (
+        <div className="video-loading" role="alert">
+          <div className="text-[14px] text-body-soft tracking-[-0.01em]">Couldn't load this clip</div>
+          <button type="button" className="cta-btn" onClick={handleTryAgain}>
+            Try again
+          </button>
+        </div>
+      ) : (
+        children
+      )}
     </div>
   );
 });

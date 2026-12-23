@@ -3,24 +3,69 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AniBlur</title>
-
-    <!--Link to the favicon-->
+    <title>AniBlur has moved</title>
+    <meta name="description" content="AniBlur, the anime opening guessing game, has a new home." />
+    <link rel="canonical" href="https://mrstrqfe-anime-game.vercel.app/" />
     <link rel="icon" type="image/avif" href="/images/AniBlur.avif" />
-
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link
-      rel="preconnect"
-      href="https://fonts.gstatic.com"
-      crossorigin="anonymous"
-    />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap"
-      rel="stylesheet"
-    />
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+        background: #000;
+        color: #f5f5f7;
+        font: 17px/1.5 Inter, system-ui, -apple-system, sans-serif;
+      }
+      main {
+        box-sizing: border-box;
+        width: 100%;
+        max-width: 460px;
+        padding: 32px 24px;
+        text-align: center;
+      }
+      img {
+        width: 72px;
+        height: 72px;
+        object-fit: contain;
+      }
+      h1 {
+        margin: 16px 0 8px;
+        font-size: 32px;
+        line-height: 1.2;
+        letter-spacing: -0.02em;
+      }
+      p {
+        margin: 0 0 16px;
+        color: #a1a1a6;
+      }
+      a {
+        display: inline-block;
+        margin-top: 12px;
+        padding: 12px 28px;
+        border-radius: 999px;
+        background: #0071e3;
+        color: #fff;
+        font-weight: 500;
+        text-decoration: none;
+      }
+      a:hover {
+        background: #0077ed;
+      }
+      a:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 3px;
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <main>
+      <img src="/images/AniBlur.avif" alt="" />
+      <h1>AniBlur has moved</h1>
+      <p>The new Daily has ten anime every day, and you can play without an account.</p>
+      <p>Your old account still works there. Streaks and stats start fresh for everyone.</p>
+      <a href="https://mrstrqfe-anime-game.vercel.app/">Play on the new site</a>
+    </main>
   </body>
 </html>

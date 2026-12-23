@@ -114,3 +114,10 @@ test("changing the clip source starts a fresh Practice game on those clips", () 
     usingOnlineClips: true,
   });
 });
+
+// Double-clicking Continue, or Enter while it has focus, sends it twice.
+test("continuing twice moves on by only one round", () => {
+  const state = run(daily(), CORRECT, CONTINUE, CONTINUE);
+  expect(state.currentClipUrl).toBe("b");
+  expect(state.usedClips).toEqual(["a", "b"]);
+});

@@ -275,6 +275,9 @@ export function reducer(state: GameState, action: GameAction): GameState {
       };
     }
     case "CONTINUE": {
+      // Only a finished round can be continued. A second Continue (say, a
+      // double-click during the transition) would otherwise skip a round.
+      if (state.phase !== "playing" || !state.revealed) return state;
       if (state.questionsAnswered >= state.totalQuestions) {
         return { ...state, phase: "gameOver", roundResult: null };
       }

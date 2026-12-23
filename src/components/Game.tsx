@@ -73,10 +73,11 @@ export default function Game() {
     userId: user?.id ?? null,
     // Returning players skip the intro and go straight into the Daily.
     autoStart: !introOpen,
-    // Practice runs on bundled clips, so it works without the pool.
+    // Practice runs on bundled clips, so it works without the pool. If the
+    // player is already in a Practice game, leave it running.
     onPoolError: () => {
       showSourceError("Couldn't load today's daily, so here's Practice instead");
-      actions.startGame();
+      if (isDaily) actions.startGame();
     },
   });
 

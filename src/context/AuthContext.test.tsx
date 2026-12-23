@@ -3,7 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, expect, test, vi } from "vitest";
 import { AuthProvider, useAuth } from "./AuthContext";
 
-const signInWithOAuth = vi.hoisted(() => vi.fn(async () => ({ error: null })));
+const { signInWithOAuth, signUp } = vi.hoisted(() => ({
+  signInWithOAuth: vi.fn(async () => ({ error: null })),
+  signUp: vi.fn(async () => ({ error: null })),
+}));
 vi.mock("../lib/supabaseClient", () => ({
   supabaseEnabled: true,
   mightHaveSession: () => false,
@@ -12,6 +15,7 @@ vi.mock("../lib/supabaseClient", () => ({
       getSession: async () => ({ data: { session: null } }),
       onAuthStateChange: () => {},
       signInWithOAuth,
+      signUp,
     },
   }),
 }));
@@ -36,6 +40,27 @@ test("provider sign-in returns to an address ending in a slash", async () => {
     expect(signInWithOAuth).toHaveBeenCalledWith({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/` },
+    })
+  );
+});
+
+// Otherwise Supabase's confirmation email links to its default site.
+test("email sign-up asks for the confirmation link to return here", async () => {
+  function SignUpButton() {
+    const { signUp } = useAuth();
+    return <button onClick={() => signUp("a@example.com", "secret1")}>Sign up</button>;
+  }
+  render(
+    <AuthProvider>
+      <SignUpButton />
+    </AuthProvider>
+  );
+  fireEvent.click(screen.getByText("Sign up"));
+  await waitFor(() =>
+    expect(signUp).toHaveBeenCalledWith({
+      email: "a@example.com",
+      password: "secret1",
+      options: { emailRedirectTo: `${window.location.origin}/` },
     })
   );
 });

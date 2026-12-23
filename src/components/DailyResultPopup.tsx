@@ -46,8 +46,8 @@ interface DailyResultPopupProps {
 
 // End-of-day sheet for daily mode: points, each anime's title with the stage
 // it was solved at, streak, share button, and a countdown to tomorrow's puzzle. Shown
-// again on revisits until midnight. When the countdown hits zero the page
-// reloads so the new puzzle starts.
+// again on revisits until midnight, when useDaily reloads the page so the new
+// puzzle starts.
 export default function DailyResultPopup({
   visible,
   puzzleNumber,
@@ -61,11 +61,7 @@ export default function DailyResultPopup({
 
   useEffect(() => {
     if (!visible) return;
-    const tick = () => {
-      const remaining = msUntilNextPuzzle();
-      setCountdown(remaining);
-      if (remaining < 1000) setTimeout(() => window.location.reload(), 1500);
-    };
+    const tick = () => setCountdown(msUntilNextPuzzle());
     tick();
     const interval = setInterval(tick, 1000);
     return () => clearInterval(interval);

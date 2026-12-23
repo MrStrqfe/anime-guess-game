@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { recordDaily } from "../api/stats";
 import { getDailyAnime, MAX_GUESSES, searchPool, type PoolAnime } from "../game/daily";
 import type { ClipMap, GameState } from "../game/reducer";
@@ -11,6 +11,7 @@ import {
   saveProgress,
 } from "../lib/dailyProgress";
 import { currentPuzzleNumber } from "../lib/dayOverride";
+import { reloadPage } from "../lib/reloadPage";
 import type { GameActions } from "./useGameState";
 
 interface DailyOptions {
@@ -27,8 +28,8 @@ interface DailyOptions {
 export function useDaily({ state, actions, userId, autoStart, onPoolError }: DailyOptions) {
   const isDaily = state.mode === "daily";
 
-  // Today's puzzle is fixed for the life of the page; the result sheet's
-  // countdown reloads the page at midnight to pick up the next one.
+  // Today's puzzle is fixed for the life of the page; a new day is picked up
+  // by reloading (see below).
   const [puzzleNumber] = useState(() => currentPuzzleNumber());
   // The pool is fetched as a separate file; null until it arrives.
   const [pool, setPool] = useState<PoolAnime[] | null>(null);
@@ -56,17 +57,56 @@ export function useDaily({ state, actions, userId, autoStart, onPoolError }: Dai
     [anime]
   );
 
-  // Fetch the pool once on startup (the loader retries by itself).
-  useEffect(() => {
+  // Loading can finish long after it started, so always call the latest
+  // onPoolError rather than the one from that render.
+  const onPoolErrorRef = useRef(onPoolError);
+  onPoolErrorRef.current = onPoolError;
+  const poolFailedRef = useRef(false);
+
+  // The loader retries by itself; this gives up once it does, until the
+  // player asks for the Daily again.
+  const loadPool = useCallback(() => {
+    poolFailedRef.current = false;
     loadDailyPool()
       .then(setPool)
       .catch((error) => {
         console.error("Failed to load the daily pool:", error);
+        poolFailedRef.current = true;
         setRequested(false);
-        onPoolError();
+        onPoolErrorRef.current();
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(loadPool, [loadPool]);
+
+  // Pick up the new day when the results have been left open past midnight,
+  // including on a computer that was asleep at the time. A Daily finished
+  // after midnight keeps its results up until the player comes back to the tab.
+  const showingResults = isDaily && state.phase === "gameOver";
+  useEffect(() => {
+    if (!showingResults) return;
+    const isNewDay = () => currentPuzzleNumber() !== puzzleNumber;
+    const check = () => {
+      if (!document.hidden && isNewDay()) reloadPage();
+    };
+    const interval = isNewDay() ? undefined : setInterval(check, 1000);
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
+    };
+  }, [showingResults, puzzleNumber]);
+
+  function start() {
+    if (currentPuzzleNumber() !== puzzleNumber) {
+      reloadPage(); // a new day has begun since the page loaded
+      return;
+    }
+    setRequested(true);
+    if (poolFailedRef.current) loadPool();
+  }
 
   // Start today's Daily, resuming any saved progress (or going straight to
   // the results if it's already done).
@@ -114,7 +154,7 @@ export function useDaily({ state, actions, userId, autoStart, onPoolError }: Dai
     anime,
     streak,
     search,
-    start: () => setRequested(true),
+    start,
     // Stops a still-loading pool from pulling the player back into the Daily.
     cancelStart: () => setRequested(false),
   };

@@ -15,6 +15,12 @@ interface AuthValue {
 
 const AuthContext = createContext<AuthValue | null>(null);
 
+// Where Supabase sends players back to. The final slash matters: it has to
+// match the "https://site/**" entry in Supabase's allowed redirect URLs.
+function returnAddress(): string {
+  return `${window.location.origin}/`;
+}
+
 // Wraps the app and keeps the Supabase session in React state, so any
 // component can ask "who is signed in?" via useAuth() instead of talking to
 // Supabase directly. Also exposes the sign-in/sign-up/sign-out helpers.
@@ -66,7 +72,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // show the error message in the form.
   async function signUp(email: string, password: string) {
     const supabase = await connect();
-    const { error } = await supabase.auth.signUp({ email, password });
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: returnAddress() },
+    });
     if (error) throw error;
   }
 
@@ -85,9 +95,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: {
-        // The final slash matters: it has to match the "https://site/**"
-        // entry in Supabase's list of allowed redirect URLs.
-        redirectTo: `${window.location.origin}/`,
+        redirectTo: returnAddress(),
       },
     });
     if (error) throw error;

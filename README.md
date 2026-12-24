@@ -33,6 +33,7 @@ An interactive web game that challenges users to identify anime series by watchi
 
 - **Daily mode** (the default screen): the same ten anime for everyone each day, drawn from the 1000 most popular TV anime. Clips unlock in stages (8s → 30s → 1 min) with a hint at each stage, and earlier guesses score more points. Results are shareable as an emoji grid, with a day streak and a countdown to the next Daily.
 - **Compare with everyone**: after finishing the Daily, see how everyone scored **Today** and **This Week**, with your own place marked. No names, Guests included. From 20 results it also says "You beat X% of players".
+- **Friends**: add people by username or with an invite link, and compare Daily points **Today** and **This Week**. Points stay hidden until you finish your own Daily.
 - **Practice mode**: the original ten-round game, with Featured/Library clips and a year filter.
 - Guess anime by watching opening clips.
 - Blurred videos for increased challenge.
@@ -102,6 +103,16 @@ Sign in from the top-right corner (email/password or Google) to see **My Stats**
 
 - **Dailies played**, **top score**, **average points**, **perfect days** (1000 points) and **day streak** (consecutive days with a finished Daily, any score).
 - A new account keeps everything from the Guest who created it. An account with its own history only receives a recent Daily it hasn't started.
+
+### Friends
+
+Open **Friends** from the account menu or the results screen. It needs an account and a **username**, which you choose the first time and can change every 30 days.
+
+- Search for a username to send a request, or share your **invite link**: anyone who opens it and presses **Add friend** becomes your friend at once. **New link** turns the old one off.
+- Friends see your username, your points and whether you've finished. They never see your email or real name.
+- Declining a request or removing someone is silent, and they can't ask again. You can still add them yourself.
+
+### Fair play
 
 The server decides which anime are in the Daily, judges every guess and works out the stats. The browser never receives the answers in advance and can't write results itself.
 
@@ -187,7 +198,7 @@ To enable sign-in locally, copy `.env.example` to `.env.local` and fill in your 
 ## Supabase Setup (for your own deployment)
 
 1. Create a free project at [supabase.com](https://supabase.com).
-2. Run `supabase/daily_games.sql` once in the SQL Editor, then `supabase/cleanup.sql`, which deletes inactive Guests. (`schema.sql` and `daily.sql` belong to the old version of the site.)
+2. Run `supabase/daily_games.sql` once in the SQL Editor, then `supabase/friends.sql`, then `supabase/cleanup.sql`, which deletes inactive Guests. (`schema.sql` and `daily.sql` belong to the old version of the site.)
 3. **Authentication → Sign In / Providers**: Email is enabled by default (turning *Confirm email* off is recommended unless you configure custom SMTP — the built-in email service is heavily rate-limited). For Google, create an OAuth app pointing at `https://<project-ref>.supabase.co/auth/v1/callback` and paste its credentials in. Turn on **Allow anonymous sign-ins** too, which Guests need.
 4. **Authentication → URL Configuration**: set the Site URL to your deployed URL and add `http://localhost:3000/**` plus `https://<your-site>/**` to the redirect allowlist.
 5. Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `DATABASE_URL` as environment variables on your host (for example, in Vercel's project settings). The first two are safe in the browser. `DATABASE_URL` is a secret; see `.env.example`.
@@ -200,7 +211,6 @@ To enable sign-in locally, copy `.env.example` to `.env.local` and fill in your 
 - Expand the local clip set; increase total rounds (score out of 10).
 - Add a symbol to indicate Easy/Medium/Hard difficulty for each clip.
 - Experimental: Audio-only mode for bonus points.
-- A leaderboard for friends (see `docs/superpowers/specs/`).
 - Polish and refactor UI for accessibility and user experience.
 
 ---

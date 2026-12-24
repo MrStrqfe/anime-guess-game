@@ -36,6 +36,14 @@ _Avoid_: Anonymous user, visitor
 Another player with whom a friendship has been requested by one side and accepted by the other.
 _Avoid_: Follower, contact
 
+**Username**:
+The unique name an Account chooses in order to have Friends. It is the only thing other players see about who someone is.
+_Avoid_: Display name, nickname, handle
+
+**Invite Link**:
+A player's private link for making Friends. Sharing it counts as their request, and pressing Add friend accepts it.
+_Avoid_: Referral link, friend code
+
 **Friends Leaderboard**:
 A named ranking of a player and their Friends by Daily points, where tied players share a rank.
 _Avoid_: Leaderboard (unqualified), global leaderboard

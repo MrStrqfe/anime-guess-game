@@ -1,8 +1,8 @@
-import { bigint, integer, pgTable, smallint, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { bigint, integer, pgTable, smallint, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import type { Attempt } from "../game/daily";
 
-// Describes the table created by supabase/daily_games.sql, which is what
-// actually sets it up. Change both together.
+// Describes the tables created by supabase/daily_games.sql and friends.sql,
+// which are what actually set them up. Change both together.
 export const dailyGames = pgTable(
   "daily_games",
   {
@@ -17,3 +17,19 @@ export const dailyGames = pgTable(
   },
   (table) => [unique().on(table.playerId, table.dailyNumber)]
 );
+
+export const usernames = pgTable("usernames", {
+  playerId: uuid("player_id").primaryKey(),
+  username: text().notNull(), // unique whatever the capitals
+  inviteCode: text("invite_code").notNull().unique(),
+  changedAt: timestamp("changed_at", { withTimezone: true }), // null until the first change
+});
+
+// One row per pair of players. In "declined" and "removed", the addressee is
+// the one who doesn't want the friendship.
+export const friendships = pgTable("friendships", {
+  id: bigint({ mode: "number" }).generatedAlwaysAsIdentity().primaryKey(),
+  requesterId: uuid("requester_id").notNull(),
+  addresseeId: uuid("addressee_id").notNull(),
+  status: text().$type<"pending" | "accepted" | "declined" | "removed">().notNull(),
+});

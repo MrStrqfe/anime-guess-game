@@ -1,5 +1,8 @@
 import "server-only";
+import { getPlayer, type Player } from "./auth";
 import { isOpenDaily } from "./dailyService";
+import type { Db } from "./db";
+import { getUsername } from "./usernameService";
 
 // Thrown by a route to answer with an error status.
 export class HttpError extends Error {
@@ -31,6 +34,16 @@ export async function readBody(request: Request): Promise<Record<string, unknown
   const body: unknown = await request.json().catch(() => null);
   if (typeof body !== "object" || body === null) throw new HttpError(400, "Expected a JSON object");
   return body as Record<string, unknown>;
+}
+
+export async function requireAccount(request: Request): Promise<Player> {
+  const player = await getPlayer(request);
+  if (!player || player.isGuest) throw new HttpError(401, "Sign in first");
+  return player;
+}
+
+export async function requireUsername(db: Db, playerId: string): Promise<void> {
+  if (!(await getUsername(db, playerId))) throw new HttpError(409, "Choose a Username first");
 }
 
 const MAX_DAILY_NUMBER = 1_000_000;

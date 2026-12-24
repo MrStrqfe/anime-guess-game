@@ -1,4 +1,5 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { sql } from "drizzle-orm";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { getDailyNumber, type Attempt } from "../game/daily";
 import { claimGuestGames, getStats } from "./dailyService";
 import type { Db } from "./db";
@@ -14,8 +15,11 @@ const NOW = new Date("2027-01-20T12:00:00Z");
 const TODAY = getDailyNumber(new Date(2027, 0, 20));
 
 let db: Db;
-beforeEach(async () => {
+beforeAll(async () => {
   db = await createLocalDb();
+});
+beforeEach(async () => {
+  await db.execute(sql`truncate auth.users, daily_games restart identity cascade`);
 });
 
 const addGame = (playerId: string, dailyNumber: number, points: number, finished = true) =>

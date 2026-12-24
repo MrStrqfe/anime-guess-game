@@ -1,9 +1,10 @@
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, expect, test } from "vitest";
 import type { Db } from "./db";
 import { createLocalDb } from "./localDb";
-import { dailyGames } from "./schema";
+import { dailyGames, friendships, usernames } from "./schema";
 
 const PLAYER = "00000000-0000-4000-8000-000000000001";
 const OTHER = "00000000-0000-4000-8000-000000000002";
@@ -45,12 +46,14 @@ test("deleting a player keeps their points", async () => {
   expect(await db.select().from(dailyGames)).toMatchObject([{ playerId: null, points: 640 }]);
 });
 
-test.each(["anon", "authenticated"])("the browser's %s role cannot read games", async (role) => {
+test.each(["anon", "authenticated"])("the browser's %s role cannot read any table", async (role) => {
   await db.execute(sql.raw(`grant usage on schema public to ${role}`));
   await db.execute(sql.raw(`set role ${role}`));
-  await expect(db.select().from(dailyGames)).rejects.toMatchObject({
-    cause: expect.objectContaining({ message: expect.stringContaining("permission denied") }),
-  });
+  for (const table of [dailyGames, usernames, friendships]) {
+    await expect(db.select().from(table)).rejects.toMatchObject({
+      cause: expect.objectContaining({ message: expect.stringContaining("permission denied") }),
+    });
+  }
 });
 
 test("the cleanup job deletes only Guests who stopped playing", async () => {
@@ -85,3 +88,33 @@ test("the cleanup job deletes only Guests who stopped playing", async () => {
   expect(orphans).toMatchObject([{ dailyNumber: 1, points: 500 }]);
   expect(await db.select().from(dailyGames).where(eq(dailyGames.playerId, active))).toHaveLength(2);
 });
+
+test("deleting an Account removes its Username and friendships", async () => {
+  await db.insert(usernames).values([
+    { playerId: PLAYER, username: "amy", inviteCode: "a" },
+    { playerId: OTHER, username: "ben", inviteCode: "b" },
+  ]);
+  await db.insert(friendships).values({ requesterId: PLAYER, addresseeId: OTHER, status: "accepted" });
+  await expect(
+    db.insert(friendships).values({ requesterId: OTHER, addresseeId: PLAYER, status: "pending" })
+  ).rejects.toThrow(); // one row per pair, whoever asked
+  await db.execute(sql`delete from auth.users where id = ${PLAYER}`);
+  expect(await db.select().from(usernames)).toMatchObject([{ username: "ben", changedAt: null }]);
+  expect(await db.select().from(friendships)).toEqual([]);
+});
+
+test("a local database from before Friends gets the new tables and keeps its games", async () => {
+  const dir = mkdtempSync(`${tmpdir()}/aniblur-`);
+  try {
+    const old = await createLocalDb(dir);
+    await old.insert(dailyGames).values({ playerId: PLAYER, dailyNumber: 1 });
+    await old.execute(sql`drop table public.friendships, public.usernames`);
+    await (old as unknown as { $client: { close(): Promise<void> } }).$client.close();
+    const reopened = await createLocalDb(dir);
+    await reopened.insert(usernames).values({ playerId: OTHER, username: "ben", inviteCode: "b" });
+    expect(await reopened.select().from(dailyGames)).toHaveLength(1);
+    await (reopened as unknown as { $client: { close(): Promise<void> } }).$client.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30_000); // written to disk, so slower than the others

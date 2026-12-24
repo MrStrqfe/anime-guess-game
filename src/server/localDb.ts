@@ -4,7 +4,7 @@ import { sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/pglite";
 import type { Db } from "./db";
 
-// What daily_games.sql expects to find in a Supabase database. Real players
+// What the SQL files expect to find in a Supabase database. Real players
 // are created by Supabase; here, any id that plays is added automatically.
 const SUPABASE_STAND_IN = `
   create role anon;
@@ -24,7 +24,9 @@ const ADD_UNKNOWN_PLAYERS = `
     end if;
     return new;
   end $$;
-  create trigger add_unknown_player before insert or update on public.daily_games
+`;
+const addUnknownPlayersFrom = (table: string) => `
+  create trigger add_unknown_player before insert or update on public.${table}
     for each row execute function auth.add_unknown_player();
 `;
 
@@ -34,12 +36,20 @@ export async function createLocalDb(dataDir?: string): Promise<Db> {
   if (dataDir) mkdirSync(dataDir, { recursive: true });
   const client = new PGlite(dataDir);
   const db = drizzle(client);
-  const { rows } = await db.execute<{ found: boolean }>(
-    sql`select to_regclass('public.daily_games') is not null as found`
-  );
-  if (!rows[0].found) {
-    const table = readFileSync("supabase/daily_games.sql", "utf8");
-    await client.exec(`begin; ${SUPABASE_STAND_IN} ${table} ${ADD_UNKNOWN_PLAYERS} commit;`);
+  const has = async (table: string) => {
+    const { rows } = await db.execute<{ found: boolean }>(
+      sql`select to_regclass(${`public.${table}`}) is not null as found`
+    );
+    return rows[0].found;
+  };
+  const setup = (file: string) => readFileSync(`supabase/${file}`, "utf8");
+  if (!(await has("daily_games"))) {
+    await client.exec(`begin; ${SUPABASE_STAND_IN} ${setup("daily_games.sql")} ${ADD_UNKNOWN_PLAYERS}
+      ${addUnknownPlayersFrom("daily_games")} commit;`);
+  }
+  // Separate, because a local database may be older than these tables.
+  if (!(await has("usernames"))) {
+    await client.exec(`begin; ${setup("friends.sql")} ${addUnknownPlayersFrom("usernames")} commit;`);
   }
   return db;
 }

@@ -1,4 +1,5 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { sql } from "drizzle-orm";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { getDailyNumber } from "../../../game/daily";
 import type { Db } from "../../../server/db";
 import { createLocalDb } from "../../../server/localDb";
@@ -29,8 +30,11 @@ const now = new Date();
 const today = getDailyNumber(new Date(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 
 let db: Db;
-beforeEach(async () => {
+beforeAll(async () => {
   db = await createLocalDb();
+});
+beforeEach(async () => {
+  await db.execute(sql`truncate auth.users, daily_games restart identity cascade`);
   mocks.getDb.mockResolvedValue(db);
 });
 

@@ -1,4 +1,5 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { sql } from "drizzle-orm";
+import { beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { getDailyAnime, getDailyNumber, type PoolAnime } from "../game/daily";
 import type { DailyView, GuessResult } from "../game/dailyView";
 import { getDailyView, isOpenDaily, submitGuess } from "./dailyService";
@@ -14,8 +15,11 @@ const DAY = 7;
 const anime = (day = DAY) => getDailyAnime(poolJson as PoolAnime[], day);
 
 let db: Db;
-beforeEach(async () => {
+beforeAll(async () => {
   db = await createLocalDb();
+});
+beforeEach(async () => {
+  await db.execute(sql`truncate auth.users, daily_games restart identity cascade`);
 });
 
 // Plays the turn the player is on: the right answer, a wrong one, or a Skip.

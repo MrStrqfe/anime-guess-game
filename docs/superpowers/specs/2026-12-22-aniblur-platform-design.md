@@ -11,7 +11,7 @@ Rebuild AniBlur on Next.js, TypeScript and PostgreSQL, then add ways for players
 - **Daily:** ten anime, the same for everyone on a calendar date, changing at each player's local midnight. Each anime has three stages (8s, 30s, 60s) worth 100, 60 and 30 points, with 0 for a miss. Maximum 1000. One play per player. Each day has 4 very popular, 4 fairly popular and 2 lesser-known anime, most popular first. Leaving partway resumes at the same point that day; only a Finished Daily counts.
 - **Practice:** casual ten-round game, judged in the browser. No stats, no Streak and no effect on comparisons.
 - **Distribution:** anonymous chart of Daily points, including Guests, for Today and This Week. Today groups by Daily number; weeks run Monday to Sunday. The chart shows from the first result; "You beat X%" appears only once there are at least 20.
-- **Friends:** mutual (request and accept), added by username or invite link. Both people need an Account and a unique username, chosen when they first open Friends.
+- **Friends:** mutual (request and accept), added by username search or Invite Link. Both people need an Account and a unique username, chosen when they first open Friends.
 - **Friends Leaderboard:** Today and This Week, by total Daily points. Ties share a rank, with no speed tiebreaker.
 - **Out of scope:** public named leaderboard, chat, activity feed, payments.
 
@@ -63,6 +63,16 @@ Ten anime arrives in stage 2, not stage 1, because stage 1 still records through
 - **Access:** only after finishing that Daily.
 - **Sharing:** the percentage is not in the share text, because it keeps changing.
 - **One person, one result:** when a Guest signs in to an Account that has already started the same Daily, the Guest's copy is removed.
+
+## Decided for stage 5
+
+- **Username:** 3 to 20 letters, numbers or underscores, unique whatever the capitals. The box starts empty: names in the old `profiles` table are real names or email prefixes and are never shown. The first change is allowed any time, then one every 30 days. An old name becomes free.
+- **Search:** at least 2 characters, up to 10 usernames, for signed-in players with a username.
+- **Invite Link:** one per player, usable by many people. Opening it and pressing Add friend makes the two Friends at once. New link turns the old one off.
+- **Leaderboard:** the player and their Friends. Points stay hidden until the player finishes today's Daily; who has finished does not. Players who haven't finished are last, as "Not finished yet".
+- **Privacy:** Friends see username, points for today and this week, and whether someone has finished. Never an email, real name or player id.
+- **Declining and removing** are silent, and that person can't ask again, by search or by link. The player who declined or removed them can still add them.
+- **Placement:** a Friends screen in the account menu, a link on the results screen, and a dot on the account button while a request waits. No emails or notifications.
 
 ## Watch
 

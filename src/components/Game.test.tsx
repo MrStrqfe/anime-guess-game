@@ -53,6 +53,7 @@ const renderGame = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(sendGuess).mockReset(); // also forgets answers a failed test left behind
   vi.mocked(fetchDaily).mockResolvedValue(view());
   vi.stubGlobal("fetch", async () => Response.json([])); // titles.json
   localStorage.clear();
@@ -174,10 +175,10 @@ test.each([
   seeks.length = 0; // every clip is set to start at 0
   act();
   await screen.findByText("Skip +30s");
-  expect(seeks).toEqual([8]);
+  await waitFor(() => expect(seeks).toEqual([8]));
   act();
   await screen.findByText("Give up");
-  expect(seeks).toEqual([8, 30]);
+  await waitFor(() => expect(seeks).toEqual([8, 30]));
   expect(HTMLMediaElement.prototype.play).toHaveBeenCalledTimes(2);
 });
 

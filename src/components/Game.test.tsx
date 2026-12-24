@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { fetchAnimeThemes } from "../api/animeThemes";
 import { ApiError, fetchDaily, sendGuess } from "../api/daily";
+import { fetchInvite } from "../api/friends";
 import { AuthProvider } from "../context/AuthContext";
 import { getDailyNumber, type Attempt } from "../game/daily";
 import type { DailyView, GuessResult } from "../game/dailyView";
@@ -16,6 +17,15 @@ vi.mock("../api/daily", async (original) => ({
   fetchDistributions: () => new Promise(() => {}), // see DailyResultPopup.test
 }));
 vi.mock("../api/animeThemes");
+vi.mock("../api/friends");
+const accounts = vi.hoisted(() => ({ enabled: false }));
+vi.mock("../lib/supabaseClient", () => ({
+  get supabaseEnabled() {
+    return accounts.enabled;
+  },
+  mightHaveSession: () => false,
+  getSupabase: async () => null,
+}));
 vi.mock("../lib/reloadPage");
 vi.mock("../lib/devGuest", () => ({
   devGuestToken: () => "guest",
@@ -53,6 +63,7 @@ const renderGame = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  accounts.enabled = false;
   vi.mocked(sendGuess).mockReset(); // also forgets answers a failed test left behind
   vi.mocked(fetchDaily).mockResolvedValue(view());
   vi.stubGlobal("fetch", async () => Response.json([])); // titles.json
@@ -282,4 +293,30 @@ test("Enter inside another sheet doesn't dismiss the answer behind it", async ()
   expect(answer.classList.contains("hidden")).toBe(false);
   fireEvent.keyDown(document.body, { code: "Enter" });
   await waitFor(() => expect(answer.classList.contains("hidden")).toBe(true));
+});
+
+test("an invitation comes first, then How to Play for a new player", async () => {
+  accounts.enabled = true;
+  localStorage.clear();
+  vi.mocked(fetchInvite).mockResolvedValue({ username: "Ben" });
+  window.history.replaceState({}, "", "/?invite=code1234");
+  renderGame();
+  await screen.findByText("invited you to be friends", { exact: false });
+  expect(window.location.search).toBe("");
+  expect(screen.queryByText("Start Game")).toBeNull();
+  fireEvent.click(screen.getByText("Not now"));
+  fireEvent.click(screen.getByText("Start Game"));
+  await screen.findByText("Skip +22s");
+});
+
+test("for a returning player, the Daily starts once the invitation is answered", async () => {
+  accounts.enabled = true;
+  vi.mocked(fetchInvite).mockResolvedValue({ username: "Ben" });
+  window.history.replaceState({}, "", "/?invite=code1234");
+  renderGame();
+  await screen.findByText("invited you to be friends", { exact: false });
+  await waitFor(() => expect(fetchDaily).toHaveBeenCalled());
+  expect(screen.queryByText("Skip +22s")).toBeNull(); // nothing plays behind it
+  fireEvent.click(screen.getByText("Not now"));
+  await screen.findByText("Skip +22s");
 });

@@ -24,3 +24,14 @@ export function searchPlayers(query: string, token: string): Promise<FoundPlayer
 export function renewInvite(token: string): Promise<{ inviteCode: string }> {
   return request("/api/friends/invite", token, {});
 }
+
+export function fetchInvite(code: string): Promise<{ username: string }> {
+  return withRetries(() => request(`/api/friends/invite?code=${encodeURIComponent(code)}`, null));
+}
+
+export function acceptInvite(
+  code: string,
+  token: string
+): Promise<{ result: "friends" | "requested" | "self" }> {
+  return request("/api/friends/invite", token, { code });
+}

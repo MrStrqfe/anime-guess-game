@@ -7,6 +7,7 @@ import { playClip, useVideoPlayback } from "../hooks/useVideoPlayback";
 import { useAuth } from "../context/AuthContext";
 import { MAX_GUESSES, STAGE_SECONDS, STAGE_POINTS, stageIndex, stageLimit } from "../game/daily";
 import type { GameState } from "../game/reducer";
+import { takeInvite } from "../lib/invite";
 import { readItem, writeItem } from "../lib/storage";
 import ModeSwitch from "./ModeSwitch";
 import DailyResultPopup from "./DailyResultPopup";
@@ -27,6 +28,7 @@ import UserMenu from "./UserMenu";
 import AuthPopup from "./AuthPopup";
 import StatsPopup from "./StatsPopup";
 import FriendsPopup from "./FriendsPopup";
+import InvitePopup from "./InvitePopup";
 
 const EASE = "cubic-bezier(0.25, 0.1, 0.25, 1)";
 
@@ -44,7 +46,7 @@ const DAILY_BLUR: Record<number, { px: number; scale: number }> = {
 
 export default function Game() {
   const { state, actions } = useGameState();
-  const { user, loading: authLoading, getToken, ensurePlayer } = useAuth();
+  const { user, enabled: accountsEnabled, loading: authLoading, getToken, ensurePlayer } = useAuth();
   const isDaily = state.mode === "daily";
 
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -58,6 +60,10 @@ export default function Game() {
   const [statsPopupOpen, setStatsPopupOpen] = useState(false);
   const [friendsPopupOpen, setFriendsPopupOpen] = useState(false);
   const friends = useFriends(friendsPopupOpen);
+  // An Invite Link the player opened. Everything else waits until it's
+  // answered: How to Play for new players, the Daily for returning ones.
+  const [openedInvite, setOpenedInvite] = useState(takeInvite);
+  const inviteCode = accountsEnabled ? openedInvite : null;
   // Media pill shows while the pointer is over the video or playback is paused.
   const [controlsHover, setControlsHover] = useState(false);
   // The round-result sheet lags the reducer slightly on correct answers so
@@ -75,7 +81,7 @@ export default function Game() {
     actions,
     auth: { userId: user?.id ?? null, loading: authLoading, getToken, ensurePlayer },
     // Returning players skip the intro and go straight into the Daily.
-    autoStart: !introOpen,
+    autoStart: !introOpen && !inviteCode,
     // Practice runs on bundled clips, so it works without the server. If the
     // player is already in a Practice game, leave it running.
     onLoadError: () => {
@@ -94,6 +100,11 @@ export default function Game() {
     writeItem("intro-seen", "true");
     setIntroOpen(false);
     if (state.phase === "intro") daily.start();
+  }
+
+  function handleInviteClose() {
+    setOpenedInvite(null);
+    if (!introOpen && state.phase === "intro") daily.start();
   }
 
   // Daily <-> Practice. Leaving the Daily is safe: the server saves every
@@ -284,7 +295,7 @@ export default function Game() {
 
   return (
     <>
-      {introOpen && (
+      {introOpen && !inviteCode && (
         <IntroPopup onStart={handleIntroClose} resume={state.phase !== "intro"} />
       )}
 
@@ -441,6 +452,18 @@ export default function Game() {
         onPlayAgain={actions.playAgain}
       />
 
+      {inviteCode && (
+        <InvitePopup
+          code={inviteCode}
+          friends={friends}
+          onSignIn={() => setAuthPopupOpen(true)}
+          onClose={handleInviteClose}
+          onOpenFriends={() => {
+            handleInviteClose();
+            setFriendsPopupOpen(true);
+          }}
+        />
+      )}
       <AuthPopup visible={authPopupOpen} onClose={() => setAuthPopupOpen(false)} />
       <StatsPopup visible={statsPopupOpen} onClose={() => setStatsPopupOpen(false)} />
       <FriendsPopup

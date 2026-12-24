@@ -270,3 +270,16 @@ test("choosing Daily on a new day reloads into it", async () => {
   fireEvent.click(screen.getByText("Daily"));
   expect(reloadPage).toHaveBeenCalled();
 });
+
+test("Enter inside another sheet doesn't dismiss the answer behind it", async () => {
+  vi.mocked(sendGuess).mockResolvedValue({ status: "correct", view: view([1]) });
+  renderGame();
+  await screen.findByText("Skip +22s");
+  guess("right");
+  const answer = document.querySelector("#correct-guess-popup")!;
+  await waitFor(() => expect(answer.classList.contains("hidden")).toBe(false));
+  fireEvent.keyDown(screen.getByPlaceholderText("Email"), { code: "Enter" });
+  expect(answer.classList.contains("hidden")).toBe(false);
+  fireEvent.keyDown(document.body, { code: "Enter" });
+  await waitFor(() => expect(answer.classList.contains("hidden")).toBe(true));
+});

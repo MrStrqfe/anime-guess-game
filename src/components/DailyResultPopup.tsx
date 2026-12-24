@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useState } from "react";
 import {
   MAX_DAILY_POINTS,
   msUntilNextDaily,
@@ -9,7 +9,9 @@ import {
 import type { DailyView } from "../game/dailyView";
 import type { Distribution } from "../game/distribution";
 import { useDistributions } from "../hooks/useDistributions";
+import { useAuth } from "../context/AuthContext";
 import DistributionChart from "./DistributionChart";
+import TabBar from "./TabBar";
 
 // Per-anime result squares: solved at stage 1 / 2 / 3, or missed.
 const SQUARES: Record<Attempt, string> = { 1: "🟩", 2: "🟨", 3: "🟧", 0: "🟥" };
@@ -48,6 +50,7 @@ interface DailyResultPopupProps {
   visible: boolean;
   view: DailyView | null;
   onPractice(): void;
+  onFriends(): void;
 }
 
 // End-of-day sheet for the Daily: points, each anime's title with the stage it
@@ -56,11 +59,11 @@ interface DailyResultPopupProps {
 // new Daily starts. The list scrolls by itself on small screens, so the streak
 // and Share button stay in view. The other tabs compare the player's points
 // with everyone else's; if that can't load, the rest still works.
-export default function DailyResultPopup({ visible, view, onPractice }: DailyResultPopupProps) {
+export default function DailyResultPopup({ visible, view, onPractice, onFriends }: DailyResultPopupProps) {
   const [countdown, setCountdown] = useState(() => msUntilNextDaily());
+  const { enabled: accountsEnabled } = useAuth();
   const [shareNote, setShareNote] = useState("");
   const [tab, setTab] = useState<Tab>("list");
-  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   const comparison = useDistributions(view?.dailyNumber ?? null, visible);
 
   useEffect(() => {
@@ -77,16 +80,6 @@ export default function DailyResultPopup({ visible, view, onPractice }: DailyRes
   function chooseTab(next: Tab) {
     setTab(next);
     if (next !== "list") comparison.reload(); // more people may have finished
-  }
-
-  function handleTabKey(event: KeyboardEvent) {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-    if (!step) return;
-    event.preventDefault();
-    const index = TABS.findIndex(({ id }) => id === tab);
-    const next = TABS[(index + step + TABS.length) % TABS.length].id;
-    chooseTab(next);
-    tabRefs.current[next]?.focus();
   }
 
   const beat = comparison.data?.today.beat ?? null;
@@ -121,31 +114,8 @@ export default function DailyResultPopup({ visible, view, onPractice }: DailyRes
           {beat === null ? "points" : `You beat ${beat}% of players today`}
         </p>
 
-        <div
-          role="tablist"
-          aria-label="Results"
-          className="mt-4 mb-3 inline-flex bg-fill border border-line-soft rounded-[980px] p-0.5"
-          onKeyDown={handleTabKey}
-        >
-          {TABS.map(({ id, label }) => (
-            <button
-              key={id}
-              ref={(button) => {
-                tabRefs.current[id] = button;
-              }}
-              role="tab"
-              id={`results-tab-${id}`}
-              aria-controls="results-panel"
-              aria-selected={tab === id}
-              tabIndex={tab === id ? 0 : -1}
-              className={`px-[clamp(8px,3.6vw,14px)] py-1 whitespace-nowrap rounded-[980px] border-none font-body text-[13px] tracking-[-0.01em] cursor-pointer transition-[background-color,color] duration-[250ms] ${
-                tab === id ? "bg-fill-selected text-light font-medium" : "bg-transparent text-dim"
-              }`}
-              onClick={() => chooseTab(id)}
-            >
-              {label}
-            </button>
-          ))}
+        <div className="mt-4 mb-3">
+          <TabBar tabs={TABS} value={tab} onChange={chooseTab} label="Results" panelId="results-panel" />
         </div>
 
         {/* The list always keeps its place, so switching tabs never changes
@@ -154,7 +124,7 @@ export default function DailyResultPopup({ visible, view, onPractice }: DailyRes
         <div
           id="results-panel"
           role="tabpanel"
-          aria-labelledby={`results-tab-${tab}`}
+          aria-labelledby={`results-panel-${tab}`}
           tabIndex={tab === "list" ? undefined : 0} // the list can be focused itself
           className="relative"
         >
@@ -215,14 +185,16 @@ export default function DailyResultPopup({ visible, view, onPractice }: DailyRes
           <button id="share-btn" className="cta-btn" onClick={() => handleShare(view)}>
             {shareNote || "Share result"}
           </button>
-          <button
-            id="practice-btn"
-            type="button"
-            className="bg-transparent border-none p-0 text-link text-[14px] font-body cursor-pointer"
-            onClick={onPractice}
-          >
-            Play Practice
-          </button>
+          <div className="flex gap-6">
+            {accountsEnabled && (
+              <button type="button" className="text-btn" onClick={onFriends}>
+                Friends
+              </button>
+            )}
+            <button id="practice-btn" type="button" className="text-btn" onClick={onPractice}>
+              Play Practice
+            </button>
+          </div>
         </div>
       </div>
     </div>

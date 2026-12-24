@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useDaily } from "../hooks/useDaily";
+import { useFriends } from "../hooks/useFriends";
 import { useGameState } from "../hooks/useGameState";
 import { useKeyboardShortcuts } from "../hooks/useKeyboardShortcuts";
 import { playClip, useVideoPlayback } from "../hooks/useVideoPlayback";
@@ -25,6 +26,7 @@ import ScorePopup from "./ScorePopup";
 import UserMenu from "./UserMenu";
 import AuthPopup from "./AuthPopup";
 import StatsPopup from "./StatsPopup";
+import FriendsPopup from "./FriendsPopup";
 
 const EASE = "cubic-bezier(0.25, 0.1, 0.25, 1)";
 
@@ -54,6 +56,8 @@ export default function Game() {
   const [errorToast, setErrorToast] = useState({ trigger: 0, text: "" });
   const [authPopupOpen, setAuthPopupOpen] = useState(false);
   const [statsPopupOpen, setStatsPopupOpen] = useState(false);
+  const [friendsPopupOpen, setFriendsPopupOpen] = useState(false);
+  const friends = useFriends(friendsPopupOpen);
   // Media pill shows while the pointer is over the video or playback is paused.
   const [controlsHover, setControlsHover] = useState(false);
   // The round-result sheet lags the reducer slightly on correct answers so
@@ -260,6 +264,8 @@ export default function Game() {
   useEffect(() => {
     if (!resultShown) return;
     function handleKeyDown(e: KeyboardEvent) {
+      // Not while using another sheet on top, such as the sign-in form.
+      if (e.target instanceof Element && e.target.closest(".popup")) return;
       if (e.code === "Enter") handleContinue();
     }
     document.addEventListener("keydown", handleKeyDown);
@@ -295,6 +301,8 @@ export default function Game() {
       <UserMenu
         onOpenAuth={() => setAuthPopupOpen(true)}
         onOpenStats={() => setStatsPopupOpen(true)}
+        onOpenFriends={() => setFriendsPopupOpen(true)}
+        friendRequests={friends.view?.incoming.length ?? 0}
       />
 
       <Header />
@@ -421,6 +429,7 @@ export default function Game() {
         visible={isDaily && state.phase === "gameOver"}
         view={state.dailyView}
         onPractice={() => handleModeChange("practice")}
+        onFriends={() => (user ? setFriendsPopupOpen(true) : setAuthPopupOpen(true))}
       />
 
       <ScorePopup
@@ -434,6 +443,11 @@ export default function Game() {
 
       <AuthPopup visible={authPopupOpen} onClose={() => setAuthPopupOpen(false)} />
       <StatsPopup visible={statsPopupOpen} onClose={() => setStatsPopupOpen(false)} />
+      <FriendsPopup
+        visible={friendsPopupOpen && user !== null}
+        onClose={() => setFriendsPopupOpen(false)}
+        friends={friends}
+      />
     </>
   );
 }

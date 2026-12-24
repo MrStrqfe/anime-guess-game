@@ -370,6 +370,32 @@ video {
 .cta-btn:hover { background: var(--color-accent-hover); }
 .cta-btn:disabled { opacity: 0.6; cursor: wait; }
 
+/* Text-only button */
+.text-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-link);
+  font-family: inherit;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+}
+
+.friends-input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--color-fill);
+  color: var(--light);
+  font-family: inherit;
+  font-size: 16px; /* smaller, and iPhones zoom in when it's tapped */
+  letter-spacing: -0.01em;
+}
+
 /* Frosted circular close button used on sheets */
 .sheet-close {
   position: absolute;

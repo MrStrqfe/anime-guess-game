@@ -18,16 +18,24 @@ function displayName(user: User): string {
 interface UserMenuProps {
   onOpenAuth(): void;
   onOpenStats(): void;
+  onOpenFriends(): void;
+  friendRequests: number; // how many are waiting
 }
 
 // Top-right account corner. Guests get a person-icon circle that opens the
 // sign-in sheet; signed-in players get their initial, which toggles a
-// frosted dropdown (name, My Stats, Sign Out). Renders nothing while the
+// frosted dropdown (name, My Stats, Friends, Sign Out), with
+// a dot while friend requests are waiting. Renders nothing while the
 // session is still loading or when Supabase isn't configured.
 // `user-menu` / `user-menu-btn` class names are kept as bare hooks for the
 // E2E verification scripts; z-1100 keeps the button above the .popup
 // overlays (z-index 1000) so it stays clickable on the intro screen.
-export default function UserMenu({ onOpenAuth, onOpenStats }: UserMenuProps) {
+export default function UserMenu({
+  onOpenAuth,
+  onOpenStats,
+  onOpenFriends,
+  friendRequests,
+}: UserMenuProps) {
   const { user, enabled, loading, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -45,6 +53,8 @@ export default function UserMenu({ onOpenAuth, onOpenStats }: UserMenuProps) {
   }, [menuOpen]);
 
   if (!enabled || loading) return null;
+  const waiting = user ? friendRequests : 0;
+  const waitingText = `${waiting} friend ${waiting === 1 ? "request" : "requests"}`;
 
   return (
     <div
@@ -52,8 +62,8 @@ export default function UserMenu({ onOpenAuth, onOpenStats }: UserMenuProps) {
       className="user-menu fixed top-4 right-4 z-[1100] flex flex-col items-end gap-2"
     >
       <button
-        className="user-menu-btn corner-btn text-[13px] font-semibold"
-        aria-label="Account"
+        className="user-menu-btn corner-btn relative text-[13px] font-semibold"
+        aria-label={waiting ? `Account, ${waitingText}` : "Account"}
         title="Account"
         onClick={() => (user ? setMenuOpen((open) => !open) : onOpenAuth())}
       >
@@ -61,6 +71,9 @@ export default function UserMenu({ onOpenAuth, onOpenStats }: UserMenuProps) {
           displayName(user)[0].toUpperCase()
         ) : (
           <Icon path={PATHS.person} size={16} fill="rgba(245,245,247,0.85)" />
+        )}
+        {waiting > 0 && (
+          <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-link border-2 border-black" />
         )}
       </button>
 
@@ -76,6 +89,14 @@ export default function UserMenu({ onOpenAuth, onOpenStats }: UserMenuProps) {
             }}
           >
             My Stats
+          </button>
+          <button
+            onClick={() => {
+              setMenuOpen(false);
+              onOpenFriends();
+            }}
+          >
+            {waiting ? `Friends (${waiting} new)` : "Friends"}
           </button>
           <button
             className="!text-danger"

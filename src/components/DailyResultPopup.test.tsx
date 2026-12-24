@@ -6,7 +6,7 @@ import type { DailyView } from "../game/dailyView";
 import type { Distribution, Distributions } from "../game/distribution";
 import DailyResultPopup, { buildShareText } from "./DailyResultPopup";
 
-const auth = vi.hoisted(() => ({ user: null as { id: string } | null, getToken: async () => "guest" }));
+const auth = vi.hoisted(() => ({ user: null as { id: string } | null, enabled: true, getToken: async () => "guest" }));
 vi.mock("../context/AuthContext", () => ({ useAuth: () => auth }));
 vi.mock("../api/daily");
 
@@ -34,7 +34,8 @@ const week = (changes: Partial<Distribution> = {}) =>
 const load = vi.mocked(fetchDistributions);
 const answer = (charts: Partial<Distributions> = {}) => ({ today: today(), week: week(), ...charts });
 
-const popup = (visible = true) => <DailyResultPopup visible={visible} view={VIEW} onPractice={() => {}} />;
+const onFriends = vi.fn();
+const popup = (visible = true) => <DailyResultPopup visible={visible} view={VIEW} onPractice={() => {}} onFriends={onFriends} />;
 const tab = (name: string) => screen.getByRole("tab", { name });
 const listIsShown = () => screen.getByText("Anime 0").closest("[inert]") === null;
 
@@ -196,4 +197,10 @@ test("the share text has no percentage", () => {
   expect(buildShareText(VIEW)).toBe(
     `AniBlur Daily #7 · 790/1000\n🟩🟩🟨🟧🟥🟩🟩🟩🟩🟩\n${window.location.origin}/`
   );
+});
+
+test("the results lead to Friends", () => {
+  render(popup());
+  fireEvent.click(screen.getByText("Friends"));
+  expect(onFriends).toHaveBeenCalledTimes(1);
 });
